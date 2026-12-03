@@ -124,24 +124,12 @@ function salesTaxSettings(taxRateIds: string[]) {
   };
 }
 
-/** Create the remote draft only. The caller persists its id before continuing. */
-export async function createStripeInvoiceDraft(
-  stripe: Stripe,
-  invoice: PushableInvoice,
-  stripeCustomerId: string,
-  revisedStripeInvoiceId: string | null,
-  taxRateIds: string[],
-) {
-  const customFields: Stripe.InvoiceCreateParams.CustomField[] = [];
-  if (invoice.poNumber)
-    customFields.push({ name: "PO Number", value: invoice.poNumber });
-  const common = {
+/** The invoice-level content every draft carries, new or revised. */
+function draftDetails(invoice: PushableInvoice) {
+  return {
     collection_method: "send_invoice" as const,
-    ...salesTaxSettings(taxRateIds),
     days_until_due: termsDays[invoice.paymentTerms],
-    description: invoiceMemo(invoice) || undefined,
-    footer: invoice.terms || undefined,
-    custom_fields: customFields.length ? customFields : undefined,
+    number: invoice.invoiceNumber,
     payment_settings: {
       payment_method_types: ["card", "us_bank_account"] as Stripe.InvoiceCreateParams.PaymentSettings.PaymentMethodType[],
     },
@@ -150,20 +138,64 @@ export async function createStripeInvoiceDraft(
       sswsco_invoice_number: invoice.invoiceNumber,
     },
   };
+}
+
+function poNumberField(invoice: PushableInvoice) {
+  return invoice.poNumber ? [{ name: "PO Number", value: invoice.poNumber }] : [];
+}
+
+/**
+ * Create the remote draft only. The caller persists its id before continuing.
+ *
+ * A revision is created from its original and nothing else, the way Stripe
+ * documents it: the copy brings the original's content, and
+ * `applyStripeRevisionDetails` then writes this invoice's own over it.
+ */
+export async function createStripeInvoiceDraft(
+  stripe: Stripe,
+  invoice: PushableInvoice,
+  stripeCustomerId: string,
+  revisedStripeInvoiceId: string | null,
+  taxRateIds: string[],
+) {
+  if (revisedStripeInvoiceId)
+    return stripe.invoices.create(
+      { from_invoice: { invoice: revisedStripeInvoiceId, action: "revision" } },
+      // Not the `:create` key below: Stripe refuses a key reused with different
+      // parameters, and drafts that failed before this change already used it.
+      { idempotencyKey: `invoice:${invoice.id}:revise` },
+    );
+  const customFields = poNumberField(invoice);
   return stripe.invoices.create(
-    revisedStripeInvoiceId
-      ? {
-          ...common,
-          // The revision carries its own local number, and it has to travel
-          // with it. Stripe would otherwise assign a number of its own, and
-          // the office would be chasing a payment under a number that appears
-          // nowhere in this ledger.
-          number: invoice.invoiceNumber,
-          from_invoice: { invoice: revisedStripeInvoiceId, action: "revision" },
-        }
-      : { ...common, customer: stripeCustomerId, number: invoice.invoiceNumber },
+    {
+      ...draftDetails(invoice),
+      ...salesTaxSettings(taxRateIds),
+      customer: stripeCustomerId,
+      description: invoiceMemo(invoice) || undefined,
+      footer: invoice.terms || undefined,
+      custom_fields: customFields.length ? customFields : undefined,
+    },
     { idempotencyKey: `invoice:${invoice.id}:create` },
   );
+}
+
+/**
+ * Replace what a revision copied from its original with this invoice's own
+ * number, terms and notes. Empty values are sent so they clear the copied ones.
+ * Safe to repeat, so a retried send needs no idempotency key.
+ */
+export async function applyStripeRevisionDetails(
+  stripe: Stripe,
+  invoice: PushableInvoice,
+  stripeInvoiceId: string,
+) {
+  const customFields = poNumberField(invoice);
+  return stripe.invoices.update(stripeInvoiceId, {
+    ...draftDetails(invoice),
+    description: invoiceMemo(invoice),
+    footer: invoice.terms,
+    custom_fields: customFields.length ? customFields : "",
+  });
 }
 
 /**
@@ -230,10 +262,9 @@ export async function replaceStripeInvoiceItems(
     limit: 100,
   })) {
     const invoiceItemId = line.parent?.invoice_item_details?.invoice_item;
-    if (invoiceItemId)
-      await stripe.invoiceItems.del(invoiceItemId, {
-        idempotencyKey: `invoice:${invoice.id}:delete:${invoiceItemId}`,
-      });
+    // No options here: the SDK reads a second argument as request parameters,
+    // and Stripe rejected the idempotency key that used to be passed.
+    if (invoiceItemId) await stripe.invoiceItems.del(invoiceItemId);
   }
   for (const item of invoice.lineItems) {
     await stripe.invoiceItems.create(

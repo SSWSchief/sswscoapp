@@ -32,6 +32,7 @@ const finalizeAndSendStripeInvoice = vi.fn(async () => ({
 const resendStripeInvoice = vi.fn(async () => ({ id: "in_1", status: "open" } as unknown as Stripe.Invoice));
 const ensureSalesTaxRate = vi.fn(async () => "txr_nv");
 const applyStripeInvoiceTax = vi.fn(async () => undefined);
+const applyStripeRevisionDetails = vi.fn(async () => undefined);
 
 vi.mock("./invoice-push", () => ({
   syncStripeCustomer: (...a: unknown[]) => syncStripeCustomer(...(a as [])),
@@ -42,6 +43,7 @@ vi.mock("./invoice-push", () => ({
   resendStripeInvoice: (...a: unknown[]) => resendStripeInvoice(...(a as [])),
   ensureSalesTaxRate: (...a: unknown[]) => ensureSalesTaxRate(...(a as [])),
   applyStripeInvoiceTax: (...a: unknown[]) => applyStripeInvoiceTax(...(a as [])),
+  applyStripeRevisionDetails: (...a: unknown[]) => applyStripeRevisionDetails(...(a as [])),
 }));
 
 const applySnapshot = vi.fn(async (_db: unknown, remote: Stripe.Invoice) => ({ id: "inv-1", status: remote.status }));
@@ -245,6 +247,7 @@ describe("sendInvoice", () => {
     // The original's Stripe id is passed so Stripe links the two as a revision.
     const draftArguments = createStripeInvoiceDraft.mock.calls[0] as unknown as unknown[];
     expect(draftArguments[3]).toBe("in_original");
+    expect(applyStripeRevisionDetails).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ id: "inv-1" }), "in_created");
     expect(fake.tables.invoice_jobs[0].active).toBe(true);
     expect(applySnapshot).toHaveBeenCalledTimes(2);
   });
