@@ -1,6 +1,6 @@
 import type Stripe from "stripe";
 import { describe, expect, it, vi } from "vitest";
-import { applyStripeInvoiceTax, createStripeInvoiceDraft, ensureSalesTaxRate, findStripeInvoiceByLocalMetadata, replaceStripeInvoiceItems, syncStripeCustomer } from "./invoice-push";
+import { applyStripeInvoiceTax, applyStripeRevisionDetails, createStripeInvoiceDraft, ensureSalesTaxRate, findStripeInvoiceByLocalMetadata, replaceStripeInvoiceItems, syncStripeCustomer } from "./invoice-push";
 
 interface Call { params: Record<string, unknown>; options?: { idempotencyKey?: string } }
 /**
@@ -60,6 +60,23 @@ describe("Stripe invoice drafts", () => {
       metadata: { sswsco_invoice_id: "inv-1", sswsco_invoice_number: "INV-000001" },
     });
     expect(calls.createInvoice[0].options?.idempotencyKey).toBe("invoice:inv-1:create");
+  });
+  it("creates a revision from its original alone, under its own idempotency key", async () => {
+    const { stripe, calls } = fakeStripe();
+    await createStripeInvoiceDraft(stripe, invoice(), "cus_1", "in_original", ["txr_current"]);
+    expect(calls.createInvoice[0].params).toEqual({ from_invoice: { invoice: "in_original", action: "revision" } });
+    expect(calls.createInvoice[0].options?.idempotencyKey).toBe("invoice:inv-1:revise");
+  });
+  it("writes the revision's own number, terms and notes over the copied ones", async () => {
+    const { stripe, calls } = fakeStripe();
+    await applyStripeRevisionDetails(stripe, invoice(), "in_1");
+    expect(calls.updateInvoice[0].params).toMatchObject({
+      id: "in_1", number: "INV-000001", footer: "Rental terms", days_until_due: 30,
+      custom_fields: [{ name: "PO Number", value: "PO-1" }],
+      metadata: { sswsco_invoice_id: "inv-1", sswsco_invoice_number: "INV-000001" },
+    });
+    await applyStripeRevisionDetails(stripe, { ...invoice(""), notes: "", poNumber: "" }, "in_1");
+    expect(calls.updateInvoice[1].params).toMatchObject({ description: "", footer: "", custom_fields: "" });
   });
   it("writes durable line items with stable keys", async () => {
     const { stripe, calls } = fakeStripe();

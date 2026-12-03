@@ -1,4 +1,4 @@
-import { authorizedInvoiceApi, invoiceWriteError } from "@/lib/invoices/api";
+import { authorizedInvoiceApi, invoiceErrorDetail, invoiceWriteError } from "@/lib/invoices/api";
 import { sendInvoice } from "@/lib/stripe/invoice-lifecycle";
 
 export async function POST(request: Request, { params }: { params: Promise<{ id: string }> }) {
@@ -13,6 +13,6 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
     return api.success({ invoice, hostedInvoiceUrl: invoice?.hosted_invoice_url ?? null });
   } catch (error) {
     const failure = invoiceWriteError(error);
-    return api.fail(failure.code, failure.message, failure.status);
+    return api.fail(failure.code, failure.message, failure.status, invoiceErrorDetail(error));
   }
 }

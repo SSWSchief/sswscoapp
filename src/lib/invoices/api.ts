@@ -5,9 +5,9 @@ import { invoiceSession } from "./authorization";
 function invoiceApi(request: Request, route: string, method: string) {
   const startedAt = Date.now();
   const id = requestId(request);
-  const fail = (code: string, message: string, status: number) => {
+  const fail = (code: string, message: string, status: number, detail?: Record<string, unknown>) => {
     logRequest(status >= 500 ? "error" : "warn", "invoice_request_failed", {
-      requestId: id, route, method, startedAt, status, code,
+      requestId: id, route, method, startedAt, status, code, detail,
     });
     return apiFailure(code, message, status, id);
   };
@@ -32,6 +32,15 @@ export async function authorizedInvoiceApi(request: Request, route: string, meth
   if (!limited.data)
     return { ...response, denied: response.fail("rate_limited", "Too many invoice requests. Try again later.", 429) };
   return { ...response, access, denied: null };
+}
+
+/**
+ * What actually went wrong, for the server log only. The client sees a broad
+ * message, so without this a Stripe rejection leaves no trace on our side.
+ */
+export function invoiceErrorDetail(error: unknown) {
+  const { type, code, param, requestId, message } = (error ?? {}) as Record<string, unknown>;
+  return { type, code, param, stripeRequestId: requestId, message };
 }
 
 export function invoiceWriteError(error: unknown) {

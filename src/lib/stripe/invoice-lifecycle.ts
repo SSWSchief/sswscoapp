@@ -7,6 +7,7 @@ import { salesTaxPercent } from "@/lib/invoices/sales-tax";
 import { requireStripeInvoicing, stripeKeyMode } from "./client";
 import {
   applyStripeInvoiceTax,
+  applyStripeRevisionDetails,
   createStripeInvoiceDraft,
   ensureSalesTaxRate,
   findStripeInvoiceByLocalMetadata,
@@ -156,6 +157,8 @@ export async function sendInvoice(id: string, db: Db = createAdminClient()) {
     };
     const currentRemote = await stripe.invoices.retrieve(stripeInvoiceId);
     if (currentRemote.status === "draft") {
+      if (loaded.invoice.revised_from_id)
+        await applyStripeRevisionDetails(stripe, pushable, stripeInvoiceId);
       await applyStripeInvoiceTax(stripe, id, stripeInvoiceId, taxRateIds);
       await replaceStripeInvoiceItems(stripe, pushable, stripeCustomerId, stripeInvoiceId);
       const rated = await db.from("invoices").update({ sales_tax_rate: taxPercent }).eq("id", id);
