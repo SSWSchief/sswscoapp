@@ -262,10 +262,9 @@ export async function replaceStripeInvoiceItems(
     limit: 100,
   })) {
     const invoiceItemId = line.parent?.invoice_item_details?.invoice_item;
-    if (invoiceItemId)
-      await stripe.invoiceItems.del(invoiceItemId, {
-        idempotencyKey: `invoice:${invoice.id}:delete:${invoiceItemId}`,
-      });
+    // No options here: the SDK reads a second argument as request parameters,
+    // and Stripe rejected the idempotency key that used to be passed.
+    if (invoiceItemId) await stripe.invoiceItems.del(invoiceItemId);
   }
   for (const item of invoice.lineItems) {
     await stripe.invoiceItems.create(

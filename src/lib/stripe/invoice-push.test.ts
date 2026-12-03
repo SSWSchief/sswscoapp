@@ -37,7 +37,7 @@ const fakeStripe = (existingLines: Array<{ invoice_item: string }> = []) => {
     },
     invoiceItems: {
       create: async (params: Record<string, unknown>, options?: Call["options"]) => { calls.createItem.push({ params, options }); return { id: "ii_1" }; },
-      del: async (id: string) => { deletedItems.push(id); return { deleted: true }; },
+      del: async (id: string, ...rest: unknown[]) => { expect(rest).toEqual([]); deletedItems.push(id); return { deleted: true }; },
     },
   };
   return { stripe: stripe as unknown as Stripe, calls, deletedItems };
