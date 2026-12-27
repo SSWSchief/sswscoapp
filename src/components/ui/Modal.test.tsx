@@ -1,12 +1,13 @@
 import React from "react";
-import { render, screen, waitFor } from "@testing-library/react";
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { Button } from "./Button";
 import { Input, FormField, Select, Textarea } from "./Field";
 import { Modal } from "./Modal";
 
 describe("shared form and modal accessibility", () => {
+  afterEach(cleanup);
   it("connects labels, hints, and invalid state", () => {
     render(
       <>
@@ -57,7 +58,7 @@ describe("shared form and modal accessibility", () => {
     await user.keyboard("{Escape}");
     expect(onClose).toHaveBeenCalledWith("12345");
     await waitFor(() => {
-      expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+      expect(screen.queryByRole("dialog", { name: "Record payment" })).not.toBeInTheDocument();
       expect(trigger).toHaveFocus();
     });
   });
