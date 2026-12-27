@@ -36,7 +36,7 @@ const redirect = (target: string, origin: string) => new Response(null, {status:
 const method = (allowed: string) => new Response(null, {status:405,headers:{...headers,Allow:allowed}});
 const unauthorized = (origin: string) => new Response(JSON.stringify({error:"invalid_token"}),{status:401,headers:{...headers,"Content-Type":"application/json","WWW-Authenticate":'Bearer resource_metadata="' + origin + metadataPath + '", scope="' + scope + '"'}});
 const page = (body: string, status = 200) => new Response('<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Overwatch connection</title><main style="font:18px system-ui;max-width:640px;margin:64px auto;padding:24px;color:#18263e"><h2>SSWS Overwatch</h2>' + body + '</main></html>',{status,headers:{...headers,"Content-Type":"text/html; charset=utf-8","Content-Security-Policy":"default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'","Referrer-Policy":"no-referrer"}});
-const esc = (value: string) => value.replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c] ?? c));
+const esc = (value: string) => value.replace(/[&<>"']/g,c=>(({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"} as Record<string,string>)[c] ?? c));
 async function limitedBody(request: Request) {
   if (Number(request.headers.get("content-length")) > 16384 || !request.body) return null;
   const reader = request.body.getReader(), decoder = new TextDecoder();
@@ -171,17 +171,17 @@ export async function handleConnector(request:Request){
       if(request.method!=="GET")return method("GET");
       return path==="/.well-known/oauth-authorization-server"?json({issuer:origin,authorization_endpoint:origin+"/oauth/authorize",token_endpoint:origin+"/oauth/token",client_id_metadata_document_supported:true,authorization_response_iss_parameter_supported:true,response_types_supported:["code"],grant_types_supported:["authorization_code","refresh_token"],token_endpoint_auth_methods_supported:["none"],code_challenge_methods_supported:["S256"],scopes_supported:[scope,"offline_access"]}):json({resource:origin+"/mcp",authorization_servers:[origin],scopes_supported:[scope],bearer_methods_supported:["header"]});
     }
-    if(path==="/oauth/authorize"||path===managePath)return browserGrant(request,url,origin,path===managePath);
+    if(path==="/oauth/authorize"||path===managePath)return await browserGrant(request,url,origin,path===managePath);
     const requestOrigin=request.headers.get("origin");
     if(requestOrigin&&![origin,"https://chatgpt.com"].includes(requestOrigin))return json({error:"invalid_origin"},403);
     const {url:dbUrl,publishableKey}=getSupabasePublicEnv();
     const client=createPublicClient(dbUrl,publishableKey,{auth:{persistSession:false,autoRefreshToken:false,detectSessionInUrl:false}});
-    if(path==="/oauth/token")return token(request,client,origin);
+    if(path==="/oauth/token")return await token(request,client,origin);
     const bearer=/^Bearer ([A-Za-z0-9_-]{43})$/i.exec(request.headers.get("authorization")||"");
     if(!bearer)return unauthorized(origin);
     const hashed=digest(bearer[1]);
     const read:Read=(dataset,query="",limit=25,offset=0)=>rpc(client,"read",{token_digest:hashed,dataset,term:query,row_limit:limit,row_offset:offset});
     if(!await read("check"))return unauthorized(origin);
-    return path==="/mcp"?mcp(request,read,origin):json({error:"not_found"},404);
+    return path==="/mcp"?await mcp(request,read,origin):json({error:"not_found"},404);
   }catch{return json({error:"temporarily_unavailable"},503);}
 }
