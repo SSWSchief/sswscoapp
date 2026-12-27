@@ -18,12 +18,14 @@ function safeInternalPath(value: string | null) {
   return value;
 }
 
-function contentSecurityPolicy(nonce: string, supabaseUrl: string) {
+function contentSecurityPolicy(nonce: string, supabaseUrl: string, isOAuthConsent: boolean) {
   return [
     "default-src 'self'",
     "base-uri 'self'",
     "frame-ancestors 'none'",
-    "form-action 'self'",
+    isOAuthConsent
+      ? "form-action 'self' https://chatgpt.com/connector_platform_oauth_redirect"
+      : "form-action 'self'",
     "object-src 'none'",
     `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${process.env.NODE_ENV === "development" ? " 'unsafe-eval'" : ""}`,
     "style-src 'self' 'unsafe-inline'",
@@ -42,7 +44,8 @@ export async function middleware(request: NextRequest) {
   const requestHeaders = new Headers(request.headers);
   const supabaseUrl =
     process.env.NEXT_PUBLIC_SUPABASE_URL ?? "https://*.supabase.co";
-  const csp = contentSecurityPolicy(nonce, supabaseUrl);
+  // Only the OAuth consent form redirects to the fixed ChatGPT callback.
+  const csp = contentSecurityPolicy(nonce, supabaseUrl, request.nextUrl.pathname === "/oauth/authorize");
   requestHeaders.set("x-nonce", nonce);
   // Next.js reads the request CSP to attach the nonce to framework scripts.
   requestHeaders.set("Content-Security-Policy", csp);
