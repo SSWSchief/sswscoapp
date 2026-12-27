@@ -455,3 +455,56 @@ a {
 .ow-staff:not(.ow-dark) .ow-panel-footer a { color:#105499; }
 .ow-staff:not(.ow-dark) .ow-chart svg text { fill:#263a52; }
 @media(max-width:420px) { .ow-theme-toggle { width:30px; } .ow-topbar { gap:2px; } }
+
+/* Keep the full header visible at narrow widths and larger text sizes.
+ * The hero is content-sized: a fixed-height, overflow-hidden flex item
+ * clipped its heading and action when the text needed extra lines. */
+.ow-staff .ow-hero {
+  height: auto;
+  min-height: 215px;
+  flex: 0 0 auto;
+}
+.ow-staff .ow-hero-copy {
+  min-width: 0;
+  max-width: 70%;
+  padding-block: 23px;
+}
+.ow-staff .ow-hero h2 {
+  line-height: 1.12;
+  overflow-wrap: anywhere;
+}
+.ow-staff .ow-hero-slogan { overflow-wrap: anywhere; }
+.ow-staff .ow-topbar {
+  flex: 0 0 auto;
+  flex-wrap: wrap;
+  min-height: calc(63px + env(safe-area-inset-top, 0px));
+  padding-top: calc(8px + env(safe-area-inset-top, 0px));
+  padding-bottom: 8px;
+}
+.ow-staff .ow-topbar > div:first-child { flex: 1 1 auto; }
+.ow-staff .ow-topbar > div:last-child {
+  flex: 0 1 auto;
+  min-width: 0;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+.ow-staff .ow-topbar h1 {
+  white-space: normal;
+  overflow: visible;
+  text-overflow: clip;
+  overflow-wrap: anywhere;
+  line-height: 1.2;
+}
+.ow-staff .ow-menu-trigger { flex: none; }
+.ow-staff .ow-brand-logo > div > span { width: 52px; height: 52px; }
+.ow-staff .ow-brand-name { font-size: 1.2rem; letter-spacing: .045em; overflow-wrap: anywhere; }
+.ow-staff .ow-brand-sub { line-height: 1.35; }
+@media (max-width: 900px) {
+  .ow-staff .ow-hero-copy { max-width: 100%; }
+}
+@media (max-width: 767px) {
+  .ow-staff .ow-hero-copy { padding: 20px 16px; }
+  .ow-staff .ow-hero h2 { font-size: clamp(1.8rem, 6.5vw, 2.5rem); }
+  .ow-staff .ow-topbar > div:first-child { flex: 1 1 100%; }
+  .ow-staff .ow-topbar > div:last-child { margin-left: auto; }
+}
