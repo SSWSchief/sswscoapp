@@ -1,6 +1,6 @@
 import { pacificDate } from "@/lib/time-clock";
 
-export type CheckPayment = {receivedOn:string; reference:string; amountCents:number};
+type CheckPayment = {receivedOn:string; reference:string; amountCents:number};
 
 export function parseCheckPayment(input: unknown): CheckPayment {
   if (!input || typeof input !== "object") throw new Error("Enter check payment details.");
