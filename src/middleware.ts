@@ -53,6 +53,11 @@ export async function middleware(request: NextRequest) {
   let response = secured(
     NextResponse.next({ request: { headers: requestHeaders } }),
   );
+  // Connector routes authenticate themselves; avoid rotating browser cookies on OAuth/MCP requests.
+  const connectorPath = request.nextUrl.pathname;
+  if (connectorPath === "/mcp" || connectorPath === "/oauth/token" ||
+      connectorPath === "/oauth/authorize" || connectorPath === "/integrations/chatgpt" ||
+      connectorPath.startsWith("/.well-known/oauth-")) return response;
   const isProtected = protectedPrefixes.some((prefix) =>
     request.nextUrl.pathname.startsWith(prefix),
   );
@@ -173,8 +178,10 @@ export async function middleware(request: NextRequest) {
     );
     const allowedFallback = await permittedDestination(profile);
     if (!allowedFallback) return response;
-    destination.pathname = requested ?? allowedFallback;
-    destination.search = "";
+    const target = new URL(requested ?? allowedFallback, request.nextUrl.origin);
+    if (target.origin !== request.nextUrl.origin) return secured(NextResponse.redirect(new URL(allowedFallback, request.nextUrl.origin)));
+    destination.pathname = target.pathname;
+    destination.search = target.search;
     return secured(NextResponse.redirect(destination));
   }
   return response;

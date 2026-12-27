@@ -759,6 +759,22 @@ export interface Database {
         Args: { customer_id: string | null; customer_name: string | null };
         Returns: string;
       };
+      overwatch_connector_authorize: {
+        Args: { code_digest: string; pkce: string; requested_scopes: string };
+        Returns: boolean;
+      };
+      overwatch_connector_revoke: {
+        Args: Record<PropertyKey, never>;
+        Returns: boolean;
+      };
+      overwatch_connector_exchange: {
+        Args: { grant_kind: string; presented: string; verifier: string | null; new_access: string; new_refresh: string };
+        Returns: string | null;
+      };
+      overwatch_connector_read: {
+        Args: { token_digest: string; dataset: string; term?: string; row_limit?: number; row_offset?: number };
+        Returns: Json;
+      };
       roll_call_momentum: {
         Args: { access_token: string };
         Returns: Json;
