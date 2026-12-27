@@ -508,3 +508,68 @@ a {
   .ow-staff .ow-topbar > div:first-child { flex: 1 1 100%; }
   .ow-staff .ow-topbar > div:last-child { margin-left: auto; }
 }
+
+/* Photo framing: keep the original aspect ratio instead of cropping trucks
+ * and artwork into a short background banner. Separate the copy and image
+ * so neither can obscure the other, including on narrow screens. */
+.ow-staff .ow-hero.ow-hero-operations,
+.ow-staff .ow-hero.ow-hero-management {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 44%);
+  align-items: center;
+  background: linear-gradient(110deg, #091827, #102b47);
+  min-height: 215px;
+  height: auto;
+}
+.ow-staff .ow-hero .ow-hero-copy {
+  grid-column: 1;
+  grid-row: 1;
+  max-width: none;
+  width: 100%;
+}
+.ow-staff .ow-hero.ow-hero-operations::before,
+.ow-staff .ow-hero.ow-hero-management::before {
+  content: "";
+  display: block;
+  position: static;
+  grid-column: 2;
+  grid-row: 1;
+  width: 100%;
+  min-width: 0;
+  aspect-ratio: 4 / 3;
+  max-height: 300px;
+  background-size: contain;
+  background-position: center;
+  background-repeat: no-repeat;
+  opacity: 1;
+  filter: none;
+  z-index: auto;
+}
+.ow-staff .ow-hero.ow-hero-operations::before {
+  background-image: url('/brand/overwatch-operations-truck.webp');
+}
+.ow-staff .ow-hero.ow-hero-management::before {
+  aspect-ratio: 3 / 2;
+  background-image: url('/brand/overwatch-management-crest.webp');
+}
+.ow-staff .ow-inventory-photo {
+  height: clamp(190px, 22vw, 260px);
+  background: #0c1f35 url('/brand/overwatch-inventory-truck.webp') center / contain no-repeat;
+}
+.ow-staff .ow-brand {
+  background-size: cover, contain;
+  background-position: center, right center;
+  background-repeat: no-repeat;
+}
+@media (max-width: 767px) {
+  .ow-staff .ow-hero.ow-hero-operations,
+  .ow-staff .ow-hero.ow-hero-management {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .ow-staff .ow-hero.ow-hero-operations::before,
+  .ow-staff .ow-hero.ow-hero-management::before {
+    grid-column: 1;
+    grid-row: 2;
+    max-height: 240px;
+  }
+}
