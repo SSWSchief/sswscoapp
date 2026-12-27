@@ -87,7 +87,7 @@ async function browserGrant(request: Request,url: URL,origin: string,manage: boo
     return page('<h1>ChatGPT connection</h1>'+(url.searchParams.get("revoked")==="1"?'<p role="status">All connector access revoked.</p>':"")+
       '<p>Revoke existing Overwatch read-only connections. This does not affect normal employee sign-ins.</p><form method="post"><button name="action" value="revoke">Revoke all connector access</button></form><p><a href="/">Back to Overwatch</a></p>');
   }
-  if(request.method==="GET") return page('<h1>Connect ChatGPT to Overwatch</h1><p>Allow the approved SSWS ChatGPT workspace to read live job, rental, swap and container status. No dispatch or rental changes, employee contact information, payroll or billing credentials are exposed.</p><p>Data retrieved can appear in ChatGPT conversations.</p><form method="post" action="'+esc(returnTo)+'"><button name="decision" value="allow">Allow read-only access</button> <button name="decision" value="deny">Cancel</button></form><p><a href="'+managePath+'">Manage access</a></p>',200,true);
+  if(request.method==="GET") return page('<h1>Connect ChatGPT to Overwatch</h1><p>Allow the approved SSWS ChatGPT workspace to read live job, rental, swap and container status. No dispatch or rental changes, employee contact information, payroll or billing credentials are exposed.</p><p>This read-only connection automatically renews during use, expires after 30 days of inactivity, and can be revoked at any time.</p><p>Data retrieved can appear in ChatGPT conversations.</p><form method="post" action="'+esc(returnTo)+'"><button name="decision" value="allow">Allow read-only access</button> <button name="decision" value="deny">Cancel</button></form><p><a href="'+managePath+'">Manage access</a></p>',200,true);
   const decision=new URLSearchParams(await limitedBody(request)||"").get("decision");
   const target=new URL(callback); target.searchParams.set("state",grant!.state);target.searchParams.set("iss",origin);
   if(decision==="deny"){target.searchParams.set("error","access_denied");return redirect(target.href,origin);}
@@ -110,8 +110,10 @@ async function token(request:Request,client:unknown,origin:string){
   if(!credential||!opaque.test(credential)||(kind==="authorization_code"&&(form.get("redirect_uri")!==callback||!verifier||!/^[A-Za-z0-9._~-]{43,128}$/.test(verifier))))return json({error:"invalid_grant"},400);
   const access=secret(),refresh=secret();
   const granted=await rpc(client,"exchange",{grant_kind:kind,presented:digest(credential),verifier,new_access:digest(access),new_refresh:digest(refresh)});
-  if(typeof granted!=="string")return json({error:"invalid_grant"},400);
-  return json({access_token:access,token_type:"Bearer",expires_in:3600,scope:granted,...(granted.includes("offline_access")?{refresh_token:refresh}:{})});
+  if(granted!==scope&&granted!==scope+" offline_access")return json({error:"invalid_grant"},400);
+  // Standard read-only grants are renewable even if the client does not request
+  // the optional offline_access scope. Return the original granted data scope.
+  return json({access_token:access,token_type:"Bearer",expires_in:3600,scope:granted,refresh_token:refresh});
 }
 const annotations={readOnlyHint:true,destructiveHint:false,idempotentHint:true,openWorldHint:false};
 const securitySchemes=[{type:"oauth2",scopes:[scope]}];

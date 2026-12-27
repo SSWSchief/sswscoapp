@@ -3,6 +3,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { handleConnector } from "./overwatch-connector";
 
 const { rpc } = vi.hoisted(() => ({ rpc: vi.fn() }));
+vi.mock("@supabase/supabase-js", () => ({ createClient: () => ({ rpc }) }));
+vi.mock("@/lib/supabase/env", () => ({ getSupabasePublicEnv: () => ({ url: "https://example.invalid", publishableKey: "test-public-key" }) }));
 vi.mock("@/lib/supabase/server", () => {
   const query = {
     select: () => query,
@@ -50,7 +52,9 @@ describe("Overwatch OAuth consent", () => {
     expect(response.status).toBe(200);
     expect(response.headers.get("referrer-policy")).toBe("strict-origin");
     expect(response.headers.get("content-security-policy")).toContain("form-action 'self' " + callback + ";");
-    expect(await response.text()).toContain("Allow read-only access");
+    const content = await response.text();
+    expect(content).toContain("Allow read-only access");
+    expect(content).toContain("expires after 30 days of inactivity");
   });
 
   it("keeps the revoke page restricted to same-origin form submissions", async () => {
@@ -79,5 +83,49 @@ describe("Overwatch OAuth consent", () => {
     expect(response.status).toBe(403);
     expect(await response.json()).toEqual({ error: "invalid_origin" });
     expect(rpc).not.toHaveBeenCalled();
+  });
+});
+
+describe("Overwatch OAuth renewal", () => {
+  beforeEach(() => {
+    rpc.mockReset();
+    rpc.mockResolvedValue({ data: "overwatch.read", error: null });
+  });
+
+  function exchange(form: Record<string, string>) {
+    return handleConnector(new Request(origin + "/oauth/token", {
+      method: "POST",
+      headers: { "content-type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({ client_id: "https://chatgpt.com/oauth/client.json", ...form }),
+    }));
+  }
+
+  it("returns a refresh token even when the client requested only overwatch.read", async () => {
+    const response = await exchange({ grant_type: "authorization_code", code: "B".repeat(43), code_verifier: "v".repeat(43), redirect_uri: callback });
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({
+      access_token: expect.stringMatching(/^[A-Za-z0-9_-]{43}$/),
+      refresh_token: expect.stringMatching(/^[A-Za-z0-9_-]{43}$/),
+      token_type: "Bearer",
+      expires_in: 3600,
+      scope: "overwatch.read",
+    });
+  });
+
+  it("returns another rotating refresh token without expanding the granted scope", async () => {
+    const response = await exchange({ grant_type: "refresh_token", refresh_token: "C".repeat(43) });
+    expect(response.status).toBe(200);
+    const result = await response.json();
+    expect(result.scope).toBe("overwatch.read");
+    expect(result.refresh_token).toMatch(/^[A-Za-z0-9_-]{43}$/);
+    expect(result.refresh_token).not.toBe("C".repeat(43));
+    expect(rpc).toHaveBeenCalledWith("overwatch_connector_exchange", expect.objectContaining({ grant_kind: "refresh_token" }));
+  });
+
+  it("does not issue credentials for invalid or revoked grants", async () => {
+    rpc.mockResolvedValue({ data: null, error: null });
+    const response = await exchange({ grant_type: "refresh_token", refresh_token: "C".repeat(43) });
+    expect(response.status).toBe(400);
+    expect(await response.json()).toEqual({ error: "invalid_grant" });
   });
 });
