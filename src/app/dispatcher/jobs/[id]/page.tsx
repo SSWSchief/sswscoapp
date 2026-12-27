@@ -3,7 +3,6 @@
 import * as React from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { notFound } from "next/navigation";
 import { Topbar } from "@/components/dispatcher/Topbar";
 import { Button } from "@/components/ui/Button";
 import { Input, Select } from "@/components/ui/Field";
@@ -48,6 +47,9 @@ export default function JobDetailsPage({
     trucks,
     users,
     hydrated,
+    jobDetailLoad,
+    connectionState,
+    refresh,
     completeJobAsDispatcher,
     advanceJobAsDispatcher,
     correctCompletedJob,
@@ -84,8 +86,26 @@ export default function JobDetailsPage({
     (item) =>
       item.id === id || item.reference === id || item.reference === `#${id}`,
   );
-  if (!hydrated) return <div className="flex-1 bg-surface" />;
-  if (!job) notFound();
+  // Global hydration only means some operations data has loaded. An older
+  // completed job is fetched by ID after navigating from the list, and may
+  // not be in the scheduling window yet. Never turn that delay into a 404.
+  const detailSettled = jobDetailLoad?.id === id;
+  const connectionFailed = ["stale", "offline", "error", "unauthorized"].includes(connectionState);
+  if (!hydrated || !detailSettled || jobDetailLoad?.status === "error" || !job) {
+    const failed = connectionFailed || (detailSettled && (jobDetailLoad?.status === "error" || !job));
+    return (
+      <>
+        <Topbar title="Job details" />
+        <div className="portal-content">
+          <Link href="/dispatcher/jobs" className="inline-flex mb-4 text-brand-blue font-medium">Back to Jobs</Link>
+          <Card className="p-5">
+            <p role="status">{failed ? "This job could not be loaded. Try again to retrieve the original record." : "Loading job details…"}</p>
+            {failed && <Button className="mt-3" variant="secondary" onClick={() => void refresh()}>Retry</Button>}
+          </Card>
+        </div>
+      </>
+    );
+  }
 
   const customer = customers.find((item) => item.id === job.customerId);
   const driver = job.assignedDriverId
