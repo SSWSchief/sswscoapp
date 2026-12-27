@@ -232,6 +232,7 @@ interface Value extends State {
     sourceJobId: string,
     input: Pick<CreateJobInput, "scheduledFor" | "expectedPickupAt" | "assignedDriverId" | "assignedTruckId" | "notes"> & { assignedDumpsterId: string },
   ) => Promise<MutationResult<Job>>;
+  recordHistoricalSwap: (sourceJobId: string, replacementId: string, completedOn: string, reason: string) => Promise<MutationResult<Job>>;
   updateJob: (
     id: string,
     input: CreateJobInput,
@@ -536,6 +537,17 @@ export function OperationsProvider({
           const detailRow = detail.error ? null : (detail.data as JobRow | null);
           if (detailRow && !rows.some((row) => row.id === detailRow.id))
             rows.push(detailRow);
+          // Older jobs can belong to a chain outside the scheduling window.
+          if (detailRow) {
+            const rootId = detailRow.swap_root_job_id ?? detailRow.id;
+            const [family, root] = await Promise.all([
+              db.from("jobs").select("*").eq("swap_root_job_id", rootId).is("deleted_at", null).order("scheduled_for"),
+              db.from("jobs").select("*").eq("id", rootId).is("deleted_at", null).maybeSingle(),
+            ]);
+            for (const related of [...(family.data ?? []), ...(root.data ? [root.data] : [])] as JobRow[]) {
+              if (!rows.some((row) => row.id === related.id)) rows.push(related);
+            }
+          }
           jobs = rows.map((row) =>
             mapJob(row, photos, (er.data ?? []) as JobEventRow[]),
           );
@@ -890,6 +902,14 @@ export function OperationsProvider({
           if (r.data && !r.error) confirmJobInBackground(r.data.id);
           return { data: r.data ? mapJob(r.data) : null, error: r.error };
         })),
+      recordHistoricalSwap: (sourceJobId, replacementId, completedOn, reason) =>
+        run(async () => {
+          const r = await createClient().rpc("record_historical_swap", {
+            source_job_id: sourceJobId, replacement_id: replacementId,
+            completed_on: completedOn, correction_reason: reason,
+          });
+          return { data: r.data ? mapJob(r.data) : null, error: r.error };
+        }),
       updateJob: async (id, input) => {
         const before = state.jobs.find((job) => job.id === id);
         const r = await notifying(run(() =>

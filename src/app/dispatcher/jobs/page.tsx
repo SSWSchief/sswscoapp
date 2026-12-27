@@ -16,6 +16,8 @@ import { cn, formatTime, jobStatusLabel } from "@/lib/utils";
 import type { JobStatus } from "@/lib/types";
 import { useOperations } from "@/components/system/OperationsProvider";
 import { jobsForPacificDay } from "@/lib/job-dates";
+import { completionDate, loadCompletedJobHistory } from "@/lib/completed-job-history";
+import { pacificDate } from "@/lib/time-clock";
 import { openPlacementForJob } from "@/lib/pickups";
 import { ListFooter } from "@/components/ui/ListFooter";
 import { JobConfirmationBadge, useJobConfirmationStates } from "@/components/dispatcher/JobConfirmation";
@@ -27,6 +29,8 @@ const filters: { label: string; value: JobStatus | "all" }[] = [
   { label: "Arrived", value: "arrived" },
   { label: "Complete", value: "complete" },
 ];
+
+type JobHistoryState = { key: string; jobs: import("@/lib/types").Job[]; error: string };
 
 type SortKey = "time" | "customer" | "status";
 type StatusFilter = JobStatus | "all" | "active";
@@ -65,10 +69,28 @@ function JobsPageContent() {
     searchParams.get("window") === "today" ||
     searchParams.get("queue") === "unassigned";
   const unassignedOnly = searchParams.get("queue") === "unassigned";
+  const [period, setPeriod] = React.useState<"lifetime" | "range">(todayOnly ? "range" : "lifetime");
+  const [from, setFrom] = React.useState(() => pacificDate(new Date()));
+  const [to, setTo] = React.useState(() => pacificDate(new Date()));
+  const [history, setHistory] = React.useState<JobHistoryState>({ key: "", jobs: [], error: "" });
+  const showHistory = filter === "complete" && !unassignedOnly;
+  const rangeValid = period === "lifetime" || Boolean(from && to && from <= to);
+  const historyKey = period === "lifetime" ? "lifetime" : from + ":" + to;
+  const [retry, setRetry] = React.useState(0);
+  React.useEffect(() => {
+    if (!showHistory || !rangeValid) return;
+    let active = true;
+    void loadCompletedJobHistory(period === "range" ? from : undefined, period === "range" ? to : undefined)
+      .then((jobs) => { if (active) setHistory({ key: historyKey, jobs, error: "" }); })
+      .catch(() => { if (active) setHistory({ key: historyKey, jobs: [], error: "Completed job history couldn't be loaded." }); });
+    return () => { active = false; };
+  }, [showHistory, rangeValid, historyKey, period, from, to, retry, allJobs]);
+  const historyReady = history.key === historyKey && !history.error && rangeValid;
+
 
   const jobs = React.useMemo(() => {
     const q = query.trim().toLowerCase();
-    const source = todayOnly ? jobsForPacificDay(allJobs) : allJobs;
+    const source = showHistory ? (historyReady ? history.jobs : []) : todayOnly ? jobsForPacificDay(allJobs) : allJobs;
     let list = source.filter((j) => {
       if (filter === "active" && !["en_route", "arrived"].includes(j.status))
         return false;
@@ -85,7 +107,7 @@ function JobsPageContent() {
         .includes(q);
     });
     list = [...list].sort((a, b) => {
-      if (sort === "time") return a.scheduledFor.localeCompare(b.scheduledFor);
+      if (sort === "time") return showHistory ? completionDate(b).localeCompare(completionDate(a)) : a.scheduledFor.localeCompare(b.scheduledFor);
       if (sort === "status") return a.status.localeCompare(b.status);
       const ca = customers.find((item) => item.id === a.customerId)?.name ?? "";
       const cb = customers.find((item) => item.id === b.customerId)?.name ?? "";
@@ -101,6 +123,7 @@ function JobsPageContent() {
     sort,
     todayOnly,
     unassignedOnly,
+    showHistory, historyReady, history.jobs,
   ]);
 
   return (
@@ -199,9 +222,29 @@ function JobsPageContent() {
                 </select>
               </div>
             </div>
+            {showHistory && (
+              <div className="flex flex-wrap items-end gap-3 border-t border-brand-ice pt-3">
+                <label className="text-sm font-medium">Completed jobs
+                  <Select value={period} onChange={(e) => setPeriod(e.target.value as "lifetime" | "range")}>
+                    <option value="lifetime">Lifetime</option><option value="range">Date range</option>
+                  </Select>
+                </label>
+                {period === "range" && <>
+                  <label className="text-sm">From<Input type="date" value={from} onChange={(e) => setFrom(e.target.value)} /></label>
+                  <label className="text-sm">Through<Input type="date" value={to} onChange={(e) => setTo(e.target.value)} /></label>
+                </>}
+                {historyReady && <p className="text-sm font-semibold">{history.jobs.length} completed jobs{query.trim() ? ` · ${jobs.length} matching search` : ""}</p>}
+              </div>
+            )}
           </div>
 
-          {jobs.length === 0 ? (
+          {showHistory && !rangeValid ? (
+            <p className="p-5 text-sm text-red-600">Choose a valid From and Through date.</p>
+          ) : showHistory && history.key === historyKey && history.error ? (
+            <div className="p-5 text-sm"><p>{history.error}</p><Button variant="secondary" onClick={() => setRetry((n) => n + 1)}>Retry</Button></div>
+          ) : showHistory && !historyReady ? (
+            <p className="p-5 text-sm text-brand-steel">Loading completed jobs…</p>
+          ) : jobs.length === 0 ? (
             <EmptyState
               icon="search"
               title="No jobs match your filters"
@@ -225,7 +268,7 @@ function JobsPageContent() {
                 <Table>
                   <THead>
                     <TH>Job</TH>
-                    <TH>Time</TH>
+                    <TH>{showHistory ? "Completed date" : "Time"}</TH>
                     <TH>Customer</TH>
                     <TH>Driver</TH>
                     <TH>Truck</TH>
@@ -252,10 +295,10 @@ function JobsPageContent() {
                       return (
                         <TR key={job.id}>
                           <TD className="font-semibold text-brand-charcoal">
-                            {job.reference}
+                            {job.reference}{job.historicalSwapSourceJobId && <span className="ml-1 text-xs text-brand-steel">Past swap</span>}
                           </TD>
                           <TD className="whitespace-nowrap">
-                            {formatTime(job.scheduledFor)}
+                            {showHistory ? `${pacificDate(completionDate(job))}${job.completionDateEstimated ? " (scheduled)" : ""}` : formatTime(job.scheduledFor)}
                           </TD>
                           <TD className="whitespace-nowrap">
                             {customer?.name}
@@ -302,10 +345,10 @@ function JobsPageContent() {
                         <div className="min-w-0">
                           <div className="flex items-center gap-2">
                             <span className="font-semibold text-brand-charcoal">
-                              {job.reference}
+                              {job.reference}{job.historicalSwapSourceJobId && <span className="ml-1 text-xs text-brand-steel">Past swap</span>}
                             </span>
                             <span className="text-xs text-brand-silver">
-                              {formatTime(job.scheduledFor)}
+                              {showHistory ? `${pacificDate(completionDate(job))}${job.completionDateEstimated ? " (scheduled)" : ""}` : formatTime(job.scheduledFor)}
                             </span>
                           </div>
                           <div className="text-sm text-brand-charcoal mt-0.5">
@@ -337,14 +380,14 @@ function JobsPageContent() {
           */}
           <ListFooter
             shown={jobs.length}
-            loaded={allJobs.length}
-            total={totals.jobs}
+            loaded={showHistory ? historyReady ? history.jobs.length : 0 : allJobs.length}
+            total={showHistory ? historyReady ? history.jobs.length : 0 : totals.jobs}
             noun="jobs"
             note={
               <>
                 {filter !== "all" &&
                   `${jobStatusLabel[filter as JobStatus]} · `}
-                last 30 days through next 90. Older work is in Reports.
+                {showHistory ? "By completion date. Legacy jobs without a completion timestamp use the scheduled date." : "Last 30 days through next 90. Choose Complete for lifetime history."}
               </>
             }
           />

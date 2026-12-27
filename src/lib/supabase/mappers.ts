@@ -157,6 +157,7 @@ export function mapJob(
     reference: row.reference,
     swapRootJobId: row.swap_root_job_id,
     swapOutgoingPlacementId: row.swap_outgoing_placement_id,
+    historicalSwapSourceJobId: row.historical_swap_source_job_id,
     customerId: row.customer_id,
     address: row.address,
     phone: row.phone,

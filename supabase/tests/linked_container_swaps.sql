@@ -1,5 +1,5 @@
 begin;
-select plan(18);
+select plan(30);
 
 insert into auth.users(instance_id,id,aud,role,email,encrypted_password,email_confirmed_at,raw_app_meta_data,raw_user_meta_data,created_at,updated_at)
 values ('00000000-0000-0000-0000-000000000000','50000000-0000-0000-0000-000000000081','authenticated','authenticated','swaps-dispatch@example.invalid','',now(),'{}','{}',now(),now());
@@ -44,9 +44,24 @@ select is((select status::text from public.dumpsters where id='swaps-b'),'in_yar
 select is((select status::text from public.dumpsters where id='swaps-c'),'out','second replacement is at the site');
 select is((select count(*) from public.container_placements where dumpster_id in ('swaps-a','swaps-b','swaps-c') and retrieved_at is null),1::bigint,'only one active rental remains in the swap chain');
 
+-- History-only correction can refer to a container currently out at another rental.
+select is((public.record_historical_swap('swaps-root','swaps-other',(now() at time zone 'America/Los_Angeles')::date,'Missed historical swap')).reference,'#9073-3','history correction uses next linked reference');
+select is((select status::text from public.jobs where reference='#9073-3'),'complete','historical record is completed immediately');
+select is((select historical_swap_source_job_id from public.jobs where reference='#9073-3'),'swaps-root','historical record retains original source job');
+select is((select count(*) from public.container_placements where delivered_job_id=(select id from public.jobs where reference='#9073-3')),0::bigint,'historical swap creates no live placement');
+select is((select current_job_id from public.dumpsters where id='swaps-other'),'swaps-other-job','replacement currently out stays at its real job');
+select is((select count(*) from public.container_placements where dumpster_id in ('swaps-a','swaps-b','swaps-c','swaps-other') and retrieved_at is null),2::bigint,'live placement count stays unchanged');
+select is((select count(*) from public.notifications where related_job_id=(select id from public.jobs where reference='#9073-3')),0::bigint,'history correction does not send notifications');
+select throws_ok($$select public.record_historical_swap('swaps-root','swaps-other',(now() at time zone 'America/Los_Angeles')::date,'Duplicate')$$,'This past swap has already been recorded','duplicate correction is refused');
+select is((select count(*) from public.completed_job_history() h where h.job->>'customer_id'='swaps-customer'),5::bigint,'lifetime completed jobs includes historical swap and original jobs');
+select is((select count(*) from public.completed_job_history((now() at time zone 'America/Los_Angeles')::date::timestamp at time zone 'America/Los_Angeles',((now() at time zone 'America/Los_Angeles')::date+1)::timestamp at time zone 'America/Los_Angeles') h where h.job->>'reference'='#9073-3'),1::bigint,'inclusive Pacific date range contains historical swap');
+select is((select count(*) from public.completed_job_history(now()+interval '1 day',now()+interval '2 days') h where h.job->>'customer_id'='swaps-customer'),0::bigint,'future date range excludes completed history');
+
 select set_config('request.jwt.claims','{"sub":"50000000-0000-0000-0000-0000000000ff","role":"authenticated","aal":"aal1"}',true);
 select throws_ok($$select public.create_container_swap('swaps-root','swaps-c',now())$$,
   'Jobs permission required','a caller with no active employee profile cannot order a swap');
+
+select throws_ok($$select public.record_historical_swap('swaps-root','swaps-c',(now() at time zone 'America/Los_Angeles')::date,'No permission')$$,'Jobs permission required','unprivileged caller cannot record historical swap');
 
 select * from finish();
 rollback;

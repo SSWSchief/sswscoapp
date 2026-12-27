@@ -28,6 +28,7 @@ import { useToast } from "@/components/system/ToastProvider";
 import { useConfirm } from "@/components/system/ConfirmProvider";
 import { ReasonDialog } from "@/components/ui/ReasonDialog";
 import { Modal } from "@/components/ui/Modal";
+import { pacificDate } from "@/lib/time-clock";
 
 const advanceLabels: Record<ManualAdvanceTarget, string> = { en_route: "En Route", arrived: "Arrived", complete: "Complete" };
 
@@ -50,6 +51,7 @@ export default function JobDetailsPage({
     completeJobAsDispatcher,
     advanceJobAsDispatcher,
     correctCompletedJob,
+    recordHistoricalSwap,
     cancelJob,
     archiveCancelledJob,
     uploadJobPhotos,
@@ -57,6 +59,10 @@ export default function JobDetailsPage({
     openPlacements,
   } = useOperations();
   const [swapOpen, setSwapOpen] = React.useState(false);
+  const [pastOpen, setPastOpen] = React.useState(false);
+  const [pastReplacement, setPastReplacement] = React.useState("");
+  const [pastDate, setPastDate] = React.useState("");
+  const [pastReason, setPastReason] = React.useState("");
   const [editOpen, setEditOpen] = React.useState(false);
   const [actionsOpen, setActionsOpen] = React.useState(false);
   const [reasonMode, setReasonMode] = React.useState<
@@ -140,6 +146,14 @@ export default function JobDetailsPage({
     });
     if (result.ok) setReasonMode(null);
   };
+  const savePastSwap = async () => {
+    if (!pastReplacement || !pastDate || pastReason.trim().length < 3 || busy) return;
+    setBusy(true);
+    const result = await recordHistoricalSwap(job.id, pastReplacement, pastDate, pastReason);
+    setBusy(false);
+    toast(result.ok ? `${result.data.reference} recorded as completed` : result.error.message, { tone: result.ok ? "success" : "error" });
+    if (result.ok) { setPastOpen(false); setPastReplacement(""); setPastDate(""); setPastReason(""); }
+  };
   const correctAssignment = async () => {
     if (!correctedDumpsterId || correctionReason.trim().length < 3 || busy) return;
     setBusy(true);
@@ -193,7 +207,7 @@ export default function JobDetailsPage({
             {/* Desktop: full action row */}
             <div className="hidden items-center gap-2 lg:flex">
               <Button
-                disabled={!canMutate || busy}
+                disabled={!canMutate || busy || Boolean(job.historicalSwapSourceJobId)}
                 variant="secondary"
                 aria-label="Edit job"
                 onClick={() => setEditOpen(true)}
@@ -210,7 +224,7 @@ export default function JobDetailsPage({
                   Cancel
                 </Button>
               )}
-              {job.status === "complete" && (
+              {job.status === "complete" && !job.historicalSwapSourceJobId && (
                 <Button
                   disabled={!canMutate || busy}
                   variant="secondary"
@@ -324,11 +338,17 @@ export default function JobDetailsPage({
           Back to Jobs
         </Link>
 
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-3">
           <h2 className="font-heading text-2xl font-bold uppercase tracking-wide text-brand-charcoal">
             Job {job.reference}
           </h2>
           <JobStatusBadge status={job.status} dropOff={Boolean(rental)} />
+          {job.historicalSwapSourceJobId && <span className="text-xs text-brand-steel">Historical record</span>}
+          {job.status === "complete" && ["Delivery", "Swap / Exchange"].includes(job.serviceType) && (
+            <Button variant="secondary" disabled={!canMutate || busy} onClick={() => setPastOpen(true)}>
+              Record Past Swap
+            </Button>
+          )}
           {rental && !pendingSwap && (
             <Button disabled={!canMutate || busy} onClick={() => setSwapOpen(true)}>
               Swap
@@ -353,7 +373,8 @@ export default function JobDetailsPage({
                     {swap.reference}
                   </Link>
                   {swap.status === "pending" ? "Swap Requested" : <JobStatusBadge status={swap.status} />}
-                  <span className="text-brand-steel">{formatDateTime(swap.scheduledFor)}</span>
+                  {swap.historicalSwapSourceJobId && <span className="text-xs text-brand-steel">Historical correction</span>}
+                  <span className="text-brand-steel">{swap.historicalSwapSourceJobId ? pacificDate(swap.scheduledFor) : formatDateTime(swap.scheduledFor)}</span>
                 </li>
               ))}
             </ul>
@@ -420,7 +441,7 @@ export default function JobDetailsPage({
               <Row label="Dumpster Size" value={job.dumpsterSize} />
               <Row
                 label="Scheduled Date"
-                value={formatDateTime(job.scheduledFor)}
+                value={job.historicalSwapSourceJobId ? pacificDate(job.scheduledFor) : formatDateTime(job.scheduledFor)}
               />
               <Row
                 label="Sales Rep"
@@ -611,6 +632,27 @@ export default function JobDetailsPage({
             <Image src={selectedPhotoUrl} alt="Job evidence photo" fill unoptimized sizes="(max-width: 1024px) 100vw, 80vw" className="object-contain" />
           </div>
         )}
+      </Modal>
+      <Modal open={pastOpen} onClose={() => { if (!busy) setPastOpen(false); }} title="Record Past Swap">
+        <div className="space-y-4 p-5">
+          <p className="text-sm text-brand-steel">Record a swap that already happened for {job.reference}. This adds a completed historical job only; it does not dispatch work, notify customers or drivers, or change current inventory and rentals.</p>
+          <label className="block text-sm font-medium">Replacement container
+            <Select value={pastReplacement} onChange={(e) => setPastReplacement(e.target.value)}>
+              <option value="">Choose container</option>
+              {dumpsters.filter((d) => d.id !== job.assignedDumpsterId).map((d) => <option key={d.id} value={d.id}>{d.code} · {d.size}</option>)}
+            </Select>
+          </label>
+          <label className="block text-sm font-medium">Actual swap date
+            <Input type="date" value={pastDate} min={pacificDate(new Date(Math.min(Date.parse(job.scheduledFor), Date.parse(job.timeline.find((event) => event.type === "completed")?.at ?? job.scheduledFor))))} max={pacificDate(new Date())} onChange={(e) => setPastDate(e.target.value)} />
+          </label>
+          <label className="block text-sm font-medium">Correction reason
+            <Input value={pastReason} onChange={(e) => setPastReason(e.target.value)} placeholder="Why this past swap is being added" />
+          </label>
+          <div className="flex justify-end gap-2">
+            <Button variant="secondary" disabled={busy} onClick={() => setPastOpen(false)}>Cancel</Button>
+            <Button disabled={busy || !pastReplacement || !pastDate || pastReason.trim().length < 3} onClick={() => void savePastSwap()}>Record Completed Swap</Button>
+          </div>
+        </div>
       </Modal>
       <CreateJobModal
         open={editOpen}

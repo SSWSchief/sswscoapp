@@ -16,6 +16,7 @@ import type {
 const state = {
   created: [] as Record<string, unknown>[],
   swaps: [] as { source: string; input: Record<string, unknown> }[],
+  pastSwaps: [] as string[][],
   customers: [] as Customer[],
   pageJobs: null as Job[] | null,
   pagePlacements: null as ContainerPlacement[] | null,
@@ -85,6 +86,10 @@ vi.mock("@/components/system/OperationsProvider", () => ({
     },
     createSwap: async (source: string, input: Record<string, unknown>) => {
       state.swaps.push({ source, input });
+      return { ok: true, data: { reference: "#1073-1" } };
+    },
+    recordHistoricalSwap: async (...args: string[]) => {
+      state.pastSwaps.push(args);
       return { ok: true, data: { reference: "#1073-1" } };
     },
     updateJob: async () => ({ ok: true, data: undefined }),
@@ -387,5 +392,34 @@ describe("Job Details — disposable linked swap", () => {
     await act(async () => { view.rerender(page(Promise.resolve({ id: pending.id }))); });
     expect(await screen.findByRole("button", { name: /^Swap$/ })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "#1073" })).toBeInTheDocument();
+  });
+});
+
+describe("Historical swap correction", () => {
+  afterEach(() => { cleanup(); state.pageJobs = null; state.pagePlacements = null; vi.unstubAllGlobals(); });
+  it("records a completed exchange on a closed job without requesting live dispatch", async () => {
+    vi.stubGlobal("React", React);
+    state.customers = customers;
+    state.swaps = [];
+    state.pastSwaps = [];
+    state.pagePlacements = [];
+    state.pageJobs = [{
+      id: "job-delivered", reference: "#1073", customerId: "cust-1",
+      address: "1 A St", phone: "702-555-0100", serviceType: "Delivery",
+      dumpsterSize: "20 Yard", assignedDriverId: null, assignedTruckId: null,
+      assignedDumpsterId: "can-1", scheduledFor: "2026-08-01T12:00:00Z",
+      status: "complete", notes: "", salesRepId: null, photos: [], timeline: [],
+    }];
+    const params = Promise.resolve({ id: "job-delivered" });
+    await act(async () => { render(<React.Suspense fallback={<div>Loading</div>}><JobDetailsPage params={params} /></React.Suspense>); });
+    const user = userEvent.setup();
+    expect(screen.queryByRole("button", { name: /^Swap$/ })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Record Past Swap" }));
+    await user.selectOptions(screen.getByLabelText(/Replacement container/i), "can-3");
+    await user.type(screen.getByLabelText(/Actual swap date/i), "2026-09-01");
+    await user.type(screen.getByLabelText(/Correction reason/i), "Missed work order");
+    await user.click(screen.getByRole("button", { name: "Record Completed Swap" }));
+    await waitFor(() => expect(state.pastSwaps).toEqual([["job-delivered", "can-3", "2026-09-01", "Missed work order"]]));
+    expect(state.swaps).toEqual([]);
   });
 });
