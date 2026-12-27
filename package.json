@@ -55,12 +55,12 @@
     "autoprefixer": "^10.4.19",
     "eslint": "^9.39.5",
     "eslint-config-next": "^15.5.28",
-    "jsdom": "^26.1.0",
+    "jsdom": "27.4.0",
     "knip": "^5.64.2",
     "postcss": "8.5.26",
     "tailwindcss": "^3.4.6",
     "typescript": "^5.5.3",
-    "vite": "7.3.7",
+    "vite": "7.3.8",
     "vitest": "4.1.11"
   },
   "overrides": {

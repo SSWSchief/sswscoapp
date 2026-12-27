@@ -134,6 +134,8 @@ export interface JobRow extends Record<string, unknown> {
   assigned_dumpster_id: string | null;
   scheduled_for: string;
   expected_pickup_at?: string | null;
+  swap_root_job_id?: string | null;
+  swap_outgoing_placement_id?: string | null;
   status: JobStatus;
   notes: string;
   traffic_instructions: string | null;
@@ -756,6 +758,22 @@ export interface Database {
       resolve_customer: {
         Args: { customer_id: string | null; customer_name: string | null };
         Returns: string;
+      };
+      roll_call_momentum: {
+        Args: { access_token: string };
+        Returns: Json;
+      };
+      create_container_swap: {
+        Args: {
+          source_job_id: string;
+          replacement_id: string;
+          schedule_at: string;
+          driver_id?: string | null;
+          truck_id?: string | null;
+          pickup_at?: string | null;
+          job_notes?: string;
+        };
+        Returns: JobRow;
       };
       create_job: {
         Args: {

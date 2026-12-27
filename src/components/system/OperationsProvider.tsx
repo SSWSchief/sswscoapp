@@ -228,6 +228,10 @@ interface Value extends State {
   currentUser: User | null;
   refresh: () => Promise<void>;
   createJob: (input: CreateJobInput) => Promise<MutationResult<Job>>;
+  createSwap: (
+    sourceJobId: string,
+    input: Pick<CreateJobInput, "scheduledFor" | "expectedPickupAt" | "assignedDriverId" | "assignedTruckId" | "notes"> & { assignedDumpsterId: string },
+  ) => Promise<MutationResult<Job>>;
   updateJob: (
     id: string,
     input: CreateJobInput,
@@ -869,6 +873,20 @@ export function OperationsProvider({
             rep_id: input.salesRepId,
           });
           // The customer hears about the booking straight away (2026-10-01).
+          if (r.data && !r.error) confirmJobInBackground(r.data.id);
+          return { data: r.data ? mapJob(r.data) : null, error: r.error };
+        })),
+      createSwap: (sourceJobId, input) =>
+        notifying(run(async () => {
+          const r = await createClient().rpc("create_container_swap", {
+            source_job_id: sourceJobId,
+            replacement_id: input.assignedDumpsterId,
+            schedule_at: new Date(input.scheduledFor).toISOString(),
+            driver_id: input.assignedDriverId,
+            truck_id: input.assignedTruckId,
+            pickup_at: input.expectedPickupAt ? new Date(input.expectedPickupAt).toISOString() : null,
+            job_notes: input.notes,
+          });
           if (r.data && !r.error) confirmJobInBackground(r.data.id);
           return { data: r.data ? mapJob(r.data) : null, error: r.error };
         })),

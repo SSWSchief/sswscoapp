@@ -14,7 +14,7 @@ import {
   joinLocalDateTime as joinLocal,
   localDateTimeParts as toLocalParts,
 } from "@/lib/job-dates";
-import type { DumpsterSize, Job, ServiceType } from "@/lib/types";
+import type { ContainerPlacement, DumpsterSize, Job, ServiceType } from "@/lib/types";
 
 /**
  * Services that act on a can already standing at the customer's site. Their
@@ -67,14 +67,17 @@ export function CreateJobModal({
   open,
   onClose,
   job,
+  swapFrom,
 }: {
   open: boolean;
   onClose: () => void;
   job?: Job;
+  swapFrom?: { job: Job; placement: ContainerPlacement };
 }) {
   const { toast } = useToast();
   const {
     createJob,
+    createSwap,
     updateJob,
     setJobPickupPlan,
     customers,
@@ -98,6 +101,8 @@ export function CreateJobModal({
   const [truckEditorOpen, setTruckEditorOpen] = React.useState(false);
   const initializedFor = React.useRef<string | null>(null);
 
+  const linkedSwap = Boolean(swapFrom || job?.swapRootJobId);
+  const outgoing = dumpsters.find((item) => item.id === swapFrom?.placement.dumpsterId);
   const selectedTruck = trucks.find((truck) => truck.id === form.truck);
 
   const customerId = customers.find(
@@ -151,7 +156,12 @@ export function CreateJobModal({
           onSiteHere.some((placement) => placement.dumpsterId === item.id) ||
           item.id === job?.assignedDumpsterId,
       )
-    : dumpsters;
+    : linkedSwap
+      ? dumpsters.filter((item) =>
+          item.id === job?.assignedDumpsterId ||
+          (item.status === "in_yard" && !placementByDumpster.has(item.id)),
+        )
+      : dumpsters;
   const dumpsterHint = !onSiteService
     ? undefined
     : !customerId
@@ -165,7 +175,7 @@ export function CreateJobModal({
       initializedFor.current = null;
       return;
     }
-    const target = job?.id ?? "new";
+    const target = swapFrom ? `swap-${swapFrom.job.id}` : (job?.id ?? "new");
     // Realtime updates replace the customers/trucks arrays while this dialog
     // is open. Initializing again on that data refresh used to erase a work
     // order in progress — including immediately after editing its truck.
@@ -194,10 +204,19 @@ export function CreateJobModal({
             trafficInstructions: job.trafficInstructions ?? "",
             notes: job.notes,
           }
-        : empty,
+        : swapFrom
+          ? {
+              ...empty,
+              customer: customers.find((item) => item.id === swapFrom.placement.customerId)?.name ?? "",
+              address: swapFrom.placement.address,
+              serviceType: "Swap / Exchange",
+              trafficInstructions: swapFrom.job.trafficInstructions ?? "",
+              salesRep: swapFrom.job.salesRepId ?? "",
+            }
+          : empty,
     );
     setErrors({});
-  }, [customers, job, open]);
+  }, [customers, job, open, swapFrom]);
 
   React.useEffect(() => {
     if (!open) setTruckEditorOpen(false);
@@ -215,6 +234,7 @@ export function CreateJobModal({
     if (!form.address.trim()) next.address = "Enter a job address.";
     if (!form.serviceType) next.serviceType = "Choose a service type.";
     if (!form.dumpsterSize) next.dumpsterSize = "Choose a dumpster size.";
+    if (linkedSwap && !form.dumpster) next.dumpster = "Choose a replacement container.";
     if (!form.scheduledDate) next.scheduledDate = "Pick a date.";
     setErrors(next);
     return Object.keys(next).length === 0;
@@ -234,7 +254,7 @@ export function CreateJobModal({
     const scheduledFor = joinLocal(form.scheduledDate, form.scheduledTime);
     const expectedPickupAt = joinLocal(form.pickupDate, form.pickupTime);
     const input = {
-      customerId: customer?.id ?? "",
+      customerId: job?.swapRootJobId ? job.customerId : (customer?.id ?? ""),
       customerName: customer ? "" : typed,
       salesRepId: form.salesRep || null,
       address: form.address.trim(),
@@ -249,7 +269,15 @@ export function CreateJobModal({
       trafficInstructions: form.trafficInstructions.trim(),
       notes: form.notes.trim(),
     };
-    if (job) {
+    if (swapFrom) {
+      const result = await createSwap(swapFrom.job.id, { ...input, assignedDumpsterId: form.dumpster });
+      if (!result.ok) {
+        setSaving(false);
+        toast(result.error.message, { tone: "error" });
+        return;
+      }
+      toast(`${result.data.reference} swap requested`, { tone: "success" });
+    } else if (job) {
       const result = await updateJob(job.id, input);
       if (!result.ok) {
         setSaving(false);
@@ -286,19 +314,24 @@ export function CreateJobModal({
       <Modal
       open={open && !truckEditorOpen}
       onClose={onClose}
-      title={job ? `Edit ${job.reference}` : "Create New Job"}
+      title={swapFrom ? `Swap container on ${swapFrom.job.reference}` : job ? `Edit ${job.reference}` : "Create New Job"}
       footer={
         <>
           <Button variant="secondary" onClick={onClose}>
             Cancel
           </Button>
           <Button disabled={saving || !canMutate} onClick={save}>
-            {saving ? "Saving…" : "Save Job"}
+            {saving ? "Saving…" : swapFrom ? "Request Swap" : "Save Job"}
           </Button>
         </>
       }
     >
       <div className="space-y-6">
+        {swapFrom && (
+          <p className="text-sm text-brand-steel">
+            {outgoing?.code ?? "The outgoing container"} stays on site until this swap is marked complete.
+          </p>
+        )}
         <Section title="Customer & Location">
           <div className="grid gap-5 sm:grid-cols-2">
             <FormField
@@ -309,6 +342,7 @@ export function CreateJobModal({
               hint="Pick an existing customer or type a new name."
             >
               <Input
+                readOnly={linkedSwap}
                 list="known-customers"
                 value={form.customer}
                 onChange={set("customer")}
@@ -328,7 +362,7 @@ export function CreateJobModal({
               label="Sales Rep"
               hint="Who brought in this job. Optional."
             >
-              <Select value={form.salesRep} onChange={set("salesRep")}>
+              <Select value={form.salesRep} onChange={set("salesRep")} disabled={Boolean(swapFrom)}>
                 <option value="">No rep</option>
                 {representatives.map((user) => (
                   <option key={user.id} value={user.id}>
@@ -346,6 +380,7 @@ export function CreateJobModal({
             >
               <div className="relative">
                 <Input
+                  readOnly={linkedSwap}
                   list="known-addresses"
                   value={form.address}
                   onChange={set("address")}
@@ -370,6 +405,7 @@ export function CreateJobModal({
             <div className="sm:col-span-2">
               <FormField label="Traffic Instructions">
                 <Input
+                  readOnly={Boolean(swapFrom)}
                   value={form.trafficInstructions}
                   onChange={set("trafficInstructions")}
                   placeholder="Add gate codes, notes, etc..."
@@ -382,7 +418,7 @@ export function CreateJobModal({
         <Section title="Service">
           <div className="grid gap-5 sm:grid-cols-2">
             <FormField label="Service Type" required error={errors.serviceType}>
-              <Select value={form.serviceType} onChange={set("serviceType")}>
+              <Select value={form.serviceType} onChange={set("serviceType")} disabled={linkedSwap}>
                 <option value="" disabled>
                   Select service type
                 </option>
@@ -400,7 +436,7 @@ export function CreateJobModal({
               required
               error={errors.dumpsterSize}
             >
-              <Select value={form.dumpsterSize} onChange={set("dumpsterSize")}>
+              <Select value={form.dumpsterSize} onChange={set("dumpsterSize")} disabled={linkedSwap}>
                 <option value="" disabled>
                   Select size
                 </option>
@@ -513,9 +549,23 @@ export function CreateJobModal({
                 </Button>
               </div>
             )}
-            <FormField label="Assign Dumpster" hint={dumpsterHint}>
-              <Select value={form.dumpster} onChange={set("dumpster")}>
-                <option value="">No dumpster</option>
+            <FormField
+              label={linkedSwap ? "Replacement Container" : "Assign Dumpster"}
+              required={linkedSwap}
+              error={errors.dumpster}
+              hint={dumpsterHint}
+            >
+              <Select value={form.dumpster} onChange={(event) => {
+                const value = event.target.value;
+                setForm((current) => ({
+                  ...current,
+                  dumpster: value,
+                  dumpsterSize: linkedSwap
+                    ? (dumpsterOptions.find((item) => item.id === value)?.size ?? "")
+                    : current.dumpsterSize,
+                }));
+              }}>
+                <option value="">{linkedSwap ? "Select replacement" : "No dumpster"}</option>
                 {dumpsterOptions.map((d) => {
                   const placement = placementByDumpster.get(d.id);
                   // Delivering or swapping in a can that is standing at another
