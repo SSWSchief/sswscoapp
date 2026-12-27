@@ -49,7 +49,15 @@ describe("Overwatch OAuth consent", () => {
     const response = await handleConnector(new Request(target));
     expect(response.status).toBe(200);
     expect(response.headers.get("referrer-policy")).toBe("strict-origin");
+    expect(response.headers.get("content-security-policy")).toContain("form-action 'self' " + callback + ";");
     expect(await response.text()).toContain("Allow read-only access");
+  });
+
+  it("keeps the revoke page restricted to same-origin form submissions", async () => {
+    const response = await handleConnector(new Request(origin + "/integrations/chatgpt"));
+    expect(response.status).toBe(200);
+    expect(response.headers.get("content-security-policy")).toContain("form-action 'self';");
+    expect(response.headers.get("content-security-policy")).not.toContain(callback);
   });
 
   it("allows explicit same-origin consent and returns to the approved callback", async () => {
