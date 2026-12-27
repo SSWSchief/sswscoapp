@@ -1,5 +1,5 @@
 import React from "react";
-import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CreateJobModal } from "./CreateJobModal";
@@ -434,8 +434,10 @@ describe("Historical swap correction", () => {
     expect(screen.queryByRole("button", { name: /^Swap$/ })).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Record Past Swap" }));
     await user.selectOptions(screen.getByLabelText(/Replacement container/i), "can-3");
-    await user.type(screen.getByLabelText(/Actual swap date/i), "2026-09-01");
-    await user.type(screen.getByLabelText(/Correction reason/i), "Missed work order");
+    fireEvent.change(screen.getByLabelText(/Actual swap date/i), { target: { value: "2026-09-01" } });
+    expect(screen.getByLabelText(/Actual swap date/i)).toHaveValue("2026-09-01");
+    fireEvent.change(screen.getByLabelText(/Correction reason/i), { target: { value: "Missed work order" } });
+    expect(screen.getByRole("button", { name: "Record Completed Swap" })).toBeEnabled();
     await user.click(screen.getByRole("button", { name: "Record Completed Swap" }));
     await waitFor(() => expect(state.pastSwaps).toEqual([["job-delivered", "can-3", "2026-09-01", "Missed work order"]]));
     expect(state.swaps).toEqual([]);
@@ -463,14 +465,11 @@ describe("Lifetime completed work", () => {
     await user.selectOptions(screen.getByLabelText("Completed jobs"), "range");
     const from = screen.getByLabelText("From");
     const through = screen.getByLabelText("Through");
-    await user.clear(from);
-    await user.type(from, "2026-08-01");
-    await user.clear(through);
-    await user.type(through, "2026-08-02");
+    fireEvent.change(from, { target: { value: "2026-08-01" } });
+    fireEvent.change(through, { target: { value: "2026-08-02" } });
     await waitFor(() => expect(state.historyCalls).toContainEqual(["2026-08-01","2026-08-02"]));
     expect(await screen.findByText("1 completed jobs")).toBeInTheDocument();
-    await user.clear(from);
-    await user.type(from, "2026-08-02");
+    fireEvent.change(from, { target: { value: "2026-08-02" } });
     await waitFor(() => expect(screen.queryAllByText("#9000")).toHaveLength(0));
   });
 });
