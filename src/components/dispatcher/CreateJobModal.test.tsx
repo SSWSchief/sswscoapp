@@ -358,7 +358,7 @@ describe("Job Details — disposable linked swap", () => {
     );
     const view = render(page());
     const user = userEvent.setup();
-    await user.click(await screen.findByRole("button", { name: "Swap", exact: true }));
+    await user.click(await screen.findByRole("button", { name: /^Swap$/ }));
     expect(screen.getByLabelText(/^Customer/i)).toHaveValue("Vegas GC");
     expect(screen.getByPlaceholderText("Enter address")).toHaveValue("1 A St");
     await user.selectOptions(screen.getByLabelText(/Replacement Container/i), "can-2");
@@ -371,7 +371,7 @@ describe("Job Details — disposable linked swap", () => {
     state.pageJobs = [original, pending];
     view.rerender(page());
     expect(screen.getByText("Swap Requested")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Swap", exact: true })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Swap$/ })).not.toBeInTheDocument();
 
     // Simulate the refreshed server snapshot after the database completes the exchange.
     state.pageJobs = [original, { ...pending, status: "complete" }];
@@ -380,9 +380,9 @@ describe("Job Details — disposable linked swap", () => {
       deliveredJobId: pending.id,
     }];
     view.rerender(page());
-    expect(screen.queryByRole("button", { name: "Swap", exact: true })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Swap$/ })).not.toBeInTheDocument();
     view.rerender(page(Promise.resolve({ id: pending.id })));
-    expect(await screen.findByRole("button", { name: "Swap", exact: true })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: /^Swap$/ })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "#1073" })).toBeInTheDocument();
   });
 });
