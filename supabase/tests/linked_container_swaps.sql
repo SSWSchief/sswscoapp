@@ -1,5 +1,5 @@
 begin;
-select plan(12);
+select plan(18);
 
 insert into auth.users(instance_id,id,aud,role,email,encrypted_password,email_confirmed_at,raw_app_meta_data,raw_user_meta_data,created_at,updated_at)
 values ('00000000-0000-0000-0000-000000000000','50000000-0000-0000-0000-000000000081','authenticated','authenticated','swaps-dispatch@example.invalid','',now(),'{}','{}',now(),now());
@@ -36,6 +36,13 @@ select is((select status::text from public.dumpsters where id='swaps-a'),'in_yar
 select is((select status::text from public.dumpsters where id='swaps-b'),'out','replacement goes on site');
 select is((public.create_container_swap((select id from public.jobs where reference='#9073-1'),'swaps-c',now())).reference,
   '#9073-2','the next swap uses the same parent and the next suffix');
+
+select is((select status::text from public.jobs where id='swaps-root'),'complete','original delivery stays complete');
+select is((select count(*) from public.container_placements where dumpster_id='swaps-b' and retrieved_at is null and delivered_job_id=(select id from public.jobs where reference='#9073-1')),1::bigint,'replacement has its own active rental linked to the completed swap');
+select lives_ok($select public.advance_job_as_dispatch((select id from public.jobs where reference='#9073-2'),'complete')$,'second swap completes');
+select is((select status::text from public.dumpsters where id='swaps-b'),'in_yard','second swap returns its outgoing container to the yard');
+select is((select status::text from public.dumpsters where id='swaps-c'),'out','second replacement is at the site');
+select is((select count(*) from public.container_placements where dumpster_id in ('swaps-a','swaps-b','swaps-c') and retrieved_at is null),1::bigint,'only one active rental remains in the swap chain');
 
 select set_config('request.jwt.claims','{"sub":"50000000-0000-0000-0000-0000000000ff","role":"authenticated","aal":"aal1"}',true);
 select throws_ok($$select public.create_container_swap('swaps-root','swaps-c',now())$$,
