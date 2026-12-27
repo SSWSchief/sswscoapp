@@ -485,7 +485,7 @@ describe("Lifetime completed work", () => {
     expect(await screen.findByText("1 completed jobs")).toBeInTheDocument();
     fireEvent.change(from, { target: { value: "2026-08-02" } });
     await waitFor(() => expect(screen.queryAllByText("#9000")).toHaveLength(0));
-    await user.click(screen.getByRole("button", { name: "All", exact: true }));
+    await user.click(screen.getByRole("button", { name: /^All$/ }));
     expect(await screen.findByText(/1 lifetime completed jobs/)).toBeInTheDocument();
     expect(screen.getAllByText("#9000").length).toBeGreaterThan(0);
   });
