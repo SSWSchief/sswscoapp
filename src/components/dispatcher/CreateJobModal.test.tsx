@@ -1,8 +1,9 @@
 import React from "react";
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CreateJobModal } from "./CreateJobModal";
+import JobDetailsPage from "@/app/dispatcher/jobs/[id]/page";
 import type {
   ContainerPlacement,
   Customer,
@@ -16,6 +17,8 @@ const state = {
   created: [] as Record<string, unknown>[],
   swaps: [] as { source: string; input: Record<string, unknown> }[],
   customers: [] as Customer[],
+  pageJobs: null as Job[] | null,
+  pagePlacements: null as ContainerPlacement[] | null,
 };
 
 const customers = [
@@ -69,8 +72,11 @@ vi.mock("@/components/system/OperationsProvider", () => ({
     customers: state.customers,
     users,
     dumpsters,
-    openPlacements,
-    jobs,
+    openPlacements: state.pagePlacements ?? openPlacements,
+    jobs: state.pageJobs ?? jobs,
+    hydrated: true,
+    activities: [],
+    jobNotes: [],
     trucks,
     canMutate: true,
     createJob: async (input: Record<string, unknown>) => {
@@ -87,6 +93,16 @@ vi.mock("@/components/system/OperationsProvider", () => ({
 }));
 vi.mock("@/components/system/ToastProvider", () => ({
   useToast: () => ({ toast: () => {} }),
+}));
+
+vi.mock("@/components/system/ConfirmProvider", () => ({
+  useConfirm: () => async () => true,
+}));
+vi.mock("@/components/dispatcher/Topbar", () => ({
+  Topbar: () => null,
+}));
+vi.mock("@/components/dispatcher/JobConfirmation", () => ({
+  JobConfirmationCard: () => null,
 }));
 
 const fillRequired = async (user: ReturnType<typeof userEvent.setup>) => {
@@ -307,5 +323,69 @@ describe("CreateJobModal — linked swap", () => {
       }) },
     ]);
     expect(close).toHaveBeenCalledOnce();
+  });
+});
+
+describe("Job Details — disposable linked swap", () => {
+  afterEach(() => {
+    cleanup();
+    state.pageJobs = null;
+    state.pagePlacements = null;
+    vi.unstubAllGlobals();
+  });
+
+  it("opens the real Swap button, books a replacement, hides duplicate requests, and shows the next swap", async () => {
+    state.swaps = [];
+    state.customers = customers;
+    vi.stubGlobal("React", React); // Vitest uses the classic JSX transform for child components.
+    const original: Job = {
+      id: "job-delivered", reference: "#1073", customerId: "cust-1",
+      address: "1 A St", phone: "702-555-0100", serviceType: "Delivery",
+      dumpsterSize: "20 Yard", assignedDriverId: null, assignedTruckId: null,
+      assignedDumpsterId: "can-1", scheduledFor: "2026-12-28T08:00:00Z",
+      status: "complete", notes: "", salesRepId: null, photos: [], timeline: [],
+    };
+    const pending: Job = {
+      ...original, id: "job-swap", reference: "#1073-1",
+      serviceType: "Swap / Exchange", assignedDumpsterId: "can-2",
+      swapRootJobId: original.id, swapOutgoingPlacementId: openPlacements[0].id,
+      status: "pending",
+    };
+    state.pageJobs = [original, jobs[1]];
+    const params = Promise.resolve({ id: original.id });
+    const page = (p = params) => (
+      <React.Suspense fallback={<div>Loading</div>}>
+        <JobDetailsPage params={p} />
+      </React.Suspense>
+    );
+    let view!: ReturnType<typeof render>;
+    await act(async () => { view = render(page()); });
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: /^Swap$/ }));
+    expect(screen.getByLabelText(/^Customer/i)).toHaveValue("Vegas GC");
+    expect(screen.getByPlaceholderText("Enter address")).toHaveValue("1 A St");
+    await user.selectOptions(screen.getByLabelText(/Replacement Container/i), "can-2");
+    await user.type(screen.getByLabelText(/Scheduled Date/i), "2026-12-29");
+    await user.click(screen.getByRole("button", { name: "Request Swap" }));
+    await waitFor(() => expect(state.swaps).toEqual([
+      { source: original.id, input: expect.objectContaining({ assignedDumpsterId: "can-2" }) },
+    ]));
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Request Swap" })).not.toBeInTheDocument());
+    state.pageJobs = [original, pending];
+    view.rerender(page());
+    expect(screen.getByText("Swap Requested")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Swap$/ })).not.toBeInTheDocument();
+
+    // Simulate the refreshed server snapshot after the database completes the exchange.
+    state.pageJobs = [original, { ...pending, status: "complete" }];
+    state.pagePlacements = [{
+      ...openPlacements[0], id: "placement-2", dumpsterId: "can-2",
+      deliveredJobId: pending.id,
+    }];
+    view.rerender(page());
+    expect(screen.queryByRole("button", { name: /^Swap$/ })).not.toBeInTheDocument();
+    await act(async () => { view.rerender(page(Promise.resolve({ id: pending.id }))); });
+    expect(await screen.findByRole("button", { name: /^Swap$/ })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "#1073" })).toBeInTheDocument();
   });
 });
