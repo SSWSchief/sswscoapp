@@ -1,5 +1,5 @@
 begin;
-select plan(30);
+select plan(33);
 
 insert into auth.users(instance_id,id,aud,role,email,encrypted_password,email_confirmed_at,raw_app_meta_data,raw_user_meta_data,created_at,updated_at)
 values ('00000000-0000-0000-0000-000000000000','50000000-0000-0000-0000-000000000081','authenticated','authenticated','swaps-dispatch@example.invalid','',now(),'{}','{}',now(),now());
@@ -12,6 +12,12 @@ insert into public.dumpsters(id,code,size) values
 insert into public.jobs(id,reference,customer_id,address,phone,service_type,dumpster_size,assigned_dumpster_id,scheduled_for,traffic_instructions)
 values ('swaps-root','#9073','swaps-customer','25 Swap Way','702-555-0100','Delivery','20 Yard','swaps-a',now(),'Use east gate'),
        ('swaps-other-job','#9074','swaps-customer','25 Swap Way','702-555-0100','Delivery','20 Yard','swaps-other',now(),'Use east gate');
+
+-- A job completed months ago but scheduled on a different day.
+insert into public.jobs(id,reference,customer_id,address,service_type,dumpster_size,scheduled_for,status)
+values ('swaps-old','#9075','swaps-customer','25 Swap Way','Delivery','20 Yard',now()-interval '100 days','complete');
+insert into public.job_events(job_id,event_type,occurred_at)
+values ('swaps-old','completed',now()-interval '90 days');
 
 set local role authenticated;
 select set_config('request.jwt.claims','{"sub":"50000000-0000-0000-0000-000000000081","role":"authenticated","aal":"aal1"}',true);
@@ -53,9 +59,13 @@ select is((select current_job_id from public.dumpsters where id='swaps-other'),'
 select is((select count(*) from public.container_placements where dumpster_id in ('swaps-a','swaps-b','swaps-c','swaps-other') and retrieved_at is null),2::bigint,'live placement count stays unchanged');
 select is((select count(*) from public.notifications where related_job_id=(select id from public.jobs where reference='#9073-3')),0::bigint,'history correction does not send notifications');
 select throws_ok($$select public.record_historical_swap('swaps-root','swaps-other',(now() at time zone 'America/Los_Angeles')::date,'Duplicate')$$,'This past swap has already been recorded','duplicate correction is refused');
-select is((select count(*) from public.completed_job_history() h where h.job->>'customer_id'='swaps-customer'),5::bigint,'lifetime completed jobs includes historical swap and original jobs');
+select is((select count(*) from public.completed_job_history() h where h.job->>'customer_id'='swaps-customer'),6::bigint,'lifetime completed jobs includes historical swap and original jobs');
 select is((select count(*) from public.completed_job_history((now() at time zone 'America/Los_Angeles')::date::timestamp at time zone 'America/Los_Angeles',((now() at time zone 'America/Los_Angeles')::date+1)::timestamp at time zone 'America/Los_Angeles') h where h.job->>'reference'='#9073-3'),1::bigint,'inclusive Pacific date range contains historical swap');
 select is((select count(*) from public.completed_job_history(now()+interval '1 day',now()+interval '2 days') h where h.job->>'customer_id'='swaps-customer'),0::bigint,'future date range excludes completed history');
+
+select is((select count(*) from public.completed_job_history() h where h.job_id='swaps-old'),1::bigint,'lifetime includes jobs outside dispatch window');
+select is((select count(*) from public.completed_job_history(now()-interval '91 days',now()-interval '89 days') h where h.job_id='swaps-old'),1::bigint,'range uses actual completion date');
+select is((select count(*) from public.completed_job_history(now()-interval '101 days',now()-interval '99 days') h where h.job_id='swaps-old'),0::bigint,'range does not mistake scheduled date for completion');
 
 select set_config('request.jwt.claims','{"sub":"50000000-0000-0000-0000-0000000000ff","role":"authenticated","aal":"aal1"}',true);
 select throws_ok($$select public.create_container_swap('swaps-root','swaps-c',now())$$,
