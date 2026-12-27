@@ -25,6 +25,12 @@ export function Modal({
   widthClass?: string;
 }) {
   const panelRef = React.useRef<HTMLDivElement>(null);
+  // The parent often supplies a new close callback as form fields change.
+  // Keep the latest callback without re-running focus setup and restoration.
+  const onCloseRef = React.useRef(onClose);
+  React.useLayoutEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
 
   React.useEffect(() => {
     if (!open) return;
@@ -44,7 +50,7 @@ export function Modal({
 
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
-        onClose();
+        onCloseRef.current();
         return;
       }
       if (e.key !== "Tab") return;
@@ -70,7 +76,7 @@ export function Modal({
       document.body.style.overflow = prevOverflow;
       previouslyFocused?.focus?.();
     };
-  }, [open, onClose]);
+  }, [open]);
 
   if (!open) return null;
 
