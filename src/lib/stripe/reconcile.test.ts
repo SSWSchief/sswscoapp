@@ -117,6 +117,20 @@ describe("applyStripeInvoiceSnapshot", () => {
     expect(stored.payment_failed_at).toBeNull();
   });
 
+  it("uses the confirmed check date and corrects a single full payment previously recorded by webhook", async () => {
+    const { fake, client } = db({
+      invoices:[localInvoice({status:"paid",amount_paid_cents:40000,amount_remaining_cents:0})],
+      invoice_payments:[{id:"payment-1",invoice_id:"inv-1",amount_cents:40000,received_at:"2026-12-27T20:00:00.000Z"}],
+    });
+    await applyStripeInvoiceSnapshot(client,remoteInvoice({
+      status:"paid",amount_paid:40000,amount_remaining:0,metadata:{
+        ssws_payment_method:"check",ssws_check_received_on:"2026-11-13",ssws_check_amount_cents:"40000",
+      },
+    }));
+    expect(fake.tables.invoices[0].paid_at).toBe("2026-11-13T20:00:00.000Z");
+    expect(fake.tables.invoice_payments[0].received_at).toBe("2026-11-13T20:00:00.000Z");
+  });
+
   it("ignores a Stripe invoice this ledger has never heard of", async () => {
     const { fake, client } = db({ invoices: [localInvoice()] });
     const saved = await applyStripeInvoiceSnapshot(client, remoteInvoice({ id: "in_stranger" }));

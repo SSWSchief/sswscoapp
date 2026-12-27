@@ -10,6 +10,8 @@ import { useToast } from "@/components/system/ToastProvider";
 import { Badge } from "@/components/ui/StatusBadge";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
+import { Modal } from "@/components/ui/Modal";
+import { pacificDate } from "@/lib/time-clock";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/ui/Table";
 import { downloadXlsx } from "@/lib/client-download";
 import { apiErrorMessage } from "@/lib/client-api";
@@ -30,6 +32,9 @@ export default function InvoicesPage() {
   const confirm = useConfirm();
   const [open, setOpen] = React.useState(false);
   const [editing, setEditing] = React.useState<InvoiceRecord>();
+  const [checkInvoice, setCheckInvoice] = React.useState<InvoiceRecord | null>(null);
+  const [checkDate, setCheckDate] = React.useState("");
+  const [checkReference, setCheckReference] = React.useState("");
   const [exporting, setExporting] = React.useState(false);
   const [sending, setSending] = React.useState<string | null>(null);
   const [stripeReadiness, setStripeReadiness] =
@@ -145,6 +150,35 @@ export default function InvoicesPage() {
     finally { setSending(null); }
   };
 
+  const startCheck = (invoice: InvoiceRecord) => {
+    setCheckDate("");
+    setCheckReference("");
+    setCheckInvoice(invoice);
+  };
+  const recordCheck = async () => {
+    if (!checkInvoice || !checkDate || sending) return;
+    const invoice = checkInvoice;
+    setSending(invoice.id);
+    try {
+      const response = await fetch(`/api/invoices/${invoice.id}/check-payment`, {
+        method:"POST",
+        headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({receivedOn:checkDate,reference:checkReference,amountCents:invoice.amountRemainingCents}),
+      });
+      if (!response.ok) {
+        toast(await apiErrorMessage(response,"Check payment could not be confirmed. Refresh Stripe before retrying."),{tone:"error"});
+        await refresh();
+        return;
+      }
+      toast(`${invoice.invoiceNumber} marked paid by check.`,{tone:"success"});
+      setCheckInvoice(null);
+      await refresh();
+    } catch {
+      toast("Check payment status is uncertain. Refresh Stripe before retrying.",{tone:"error"});
+      await refresh();
+    } finally { setSending(null); }
+  };
+
   const exportInvoices = async () => {
     setExporting(true);
     try {
@@ -257,6 +291,9 @@ export default function InvoicesPage() {
                         disabled={!canMutate || stripeReadiness?.invoicingEnabled === false}
                         onSend={() => void sendViaStripe(invoice)}
                       />
+                      {invoice.status === "open" && invoice.stripeInvoiceId && !invoice.latestRevisionId && invoice.amountPaidCents === 0 && invoice.amountRemainingCents > 0 && (
+                        <button className="min-h-11 rounded border border-brand-blue px-3 text-brand-blue font-semibold disabled:opacity-40" disabled={!canMutate || Boolean(sending) || stripeReadiness?.invoicingEnabled === false} onClick={() => startCheck(invoice)}>Record check</button>
+                      )}
                       {invoice.status === "draft" && !invoice.stripeInvoiceId && invoice.id !== "training-v1-invoice" && (
                         <button
                           className="min-h-11 text-red-700 disabled:opacity-40"
@@ -315,7 +352,10 @@ export default function InvoicesPage() {
                     onSend={() => void sendViaStripe(invoice)}
                     full
                   />
-                  {invoice.status === "draft" && !invoice.stripeInvoiceId && invoice.id !== "training-v1-invoice" && (
+                  {invoice.status === "open" && invoice.stripeInvoiceId && !invoice.latestRevisionId && invoice.amountPaidCents === 0 && invoice.amountRemainingCents > 0 && (
+                        <button className="min-h-11 rounded border border-brand-blue px-3 text-brand-blue font-semibold disabled:opacity-40" disabled={!canMutate || Boolean(sending) || stripeReadiness?.invoicingEnabled === false} onClick={() => startCheck(invoice)}>Record check</button>
+                      )}
+                      {invoice.status === "draft" && !invoice.stripeInvoiceId && invoice.id !== "training-v1-invoice" && (
                     <Button
                       variant="danger"
                       disabled={!canMutate || sending === invoice.id}
@@ -336,6 +376,17 @@ export default function InvoicesPage() {
           )}
         </Card>
       </div>
+      {checkInvoice && <Modal open onClose={() => {if(!sending)setCheckInvoice(null);}} title={`Record check · ${checkInvoice.invoiceNumber}`} widthClass="max-w-md" footer={<>
+        <Button variant="secondary" disabled={Boolean(sending)} onClick={()=>setCheckInvoice(null)}>Cancel</Button>
+        <Button disabled={Boolean(sending)||!checkDate||checkDate>pacificDate(new Date())} onClick={()=>void recordCheck()}>{sending?"Recording…":"Confirm received check"}</Button>
+      </>}>
+        <div className="grid gap-4">
+          <p className="text-sm">Record a check already received for the full outstanding balance of <strong>{formatCurrency(checkInvoice.amountRemainingCents)}</strong>. This marks the invoice paid in Stripe and Overwatch without charging the customer.</p>
+          <label className="grid gap-1 text-sm font-semibold">Payment received date<input type="date" required value={checkDate} max={pacificDate(new Date())} onChange={e=>setCheckDate(e.target.value)} className="rounded border border-brand-ice p-3"/></label>
+          <label className="grid gap-1 text-sm font-semibold">Check number (optional)<input maxLength={40} value={checkReference} onChange={e=>setCheckReference(e.target.value)} placeholder="Check number only" className="rounded border border-brand-ice p-3"/></label>
+          <p className="text-xs text-brand-steel">Do not enter a bank account or routing number. Do not confirm a promised or uncleared check.</p>
+        </div>
+      </Modal>}
       <InvoiceModal
         open={open}
         onClose={() => setOpen(false)}
