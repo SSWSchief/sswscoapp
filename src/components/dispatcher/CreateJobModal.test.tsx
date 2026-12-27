@@ -22,6 +22,7 @@ const state = {
   historyJobs: [] as Job[],
   customers: [] as Customer[],
   pageJobs: null as Job[] | null,
+  detailLoad: null as { id: string; status: "ready" | "missing" | "error" } | null,
   pagePlacements: null as ContainerPlacement[] | null,
 };
 
@@ -79,6 +80,9 @@ vi.mock("@/components/system/OperationsProvider", () => ({
     openPlacements: state.pagePlacements ?? openPlacements,
     jobs: state.pageJobs ?? jobs,
     hydrated: true,
+    jobDetailLoad: state.detailLoad,
+    connectionState: "ready",
+    refresh: async () => {},
     activities: [],
     jobNotes: [],
     totals: { jobs: 16 },
@@ -353,6 +357,7 @@ describe("Job Details — disposable linked swap", () => {
   afterEach(() => {
     cleanup();
     state.pageJobs = null;
+    state.detailLoad = null;
     state.pagePlacements = null;
     vi.unstubAllGlobals();
   });
@@ -374,7 +379,9 @@ describe("Job Details — disposable linked swap", () => {
       swapRootJobId: original.id, swapOutgoingPlacementId: openPlacements[0].id,
       status: "pending",
     };
-    state.pageJobs = [original, jobs[1]];
+    // An older job is initially absent from the bounded dispatch snapshot.
+    state.pageJobs = [jobs[1]];
+    state.detailLoad = null;
     const params = Promise.resolve({ id: original.id });
     const page = (p = params) => (
       <React.Suspense fallback={<div>Loading</div>}>
@@ -383,6 +390,10 @@ describe("Job Details — disposable linked swap", () => {
     );
     let view!: ReturnType<typeof render>;
     await act(async () => { view = render(page()); });
+    expect(screen.getByText("Loading job details…")).toBeInTheDocument();
+    state.pageJobs = [original, jobs[1]];
+    state.detailLoad = { id: original.id, status: "ready" };
+    view.rerender(page());
     const user = userEvent.setup();
     await user.click(await screen.findByRole("button", { name: /^Swap$/ }));
     expect(screen.getByLabelText(/^Customer/i)).toHaveValue("Vegas GC");
@@ -407,6 +418,7 @@ describe("Job Details — disposable linked swap", () => {
     }];
     view.rerender(page());
     expect(screen.queryByRole("button", { name: /^Swap$/ })).not.toBeInTheDocument();
+    state.detailLoad = { id: pending.id, status: "ready" };
     await act(async () => { view.rerender(page(Promise.resolve({ id: pending.id }))); });
     expect(await screen.findByRole("button", { name: /^Swap$/ })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "#1073" })).toBeInTheDocument();
@@ -414,7 +426,7 @@ describe("Job Details — disposable linked swap", () => {
 });
 
 describe("Historical swap correction", () => {
-  afterEach(() => { cleanup(); state.pageJobs = null; state.pagePlacements = null; vi.unstubAllGlobals(); });
+  afterEach(() => { cleanup(); state.pageJobs = null; state.detailLoad = null; state.pagePlacements = null; vi.unstubAllGlobals(); });
   it("records a completed exchange on a closed job without requesting live dispatch", async () => {
     vi.stubGlobal("React", React);
     state.customers = customers;
@@ -428,6 +440,7 @@ describe("Historical swap correction", () => {
       assignedDumpsterId: "can-1", scheduledFor: "2026-08-01T12:00:00Z",
       status: "complete", notes: "", salesRepId: null, photos: [], timeline: [],
     }];
+    state.detailLoad = { id: "job-delivered", status: "ready" };
     const params = Promise.resolve({ id: "job-delivered" });
     await act(async () => { render(<React.Suspense fallback={<div>Loading</div>}><JobDetailsPage params={params} /></React.Suspense>); });
     const user = userEvent.setup();
@@ -472,5 +485,8 @@ describe("Lifetime completed work", () => {
     expect(await screen.findByText("1 completed jobs")).toBeInTheDocument();
     fireEvent.change(from, { target: { value: "2026-08-02" } });
     await waitFor(() => expect(screen.queryAllByText("#9000")).toHaveLength(0));
+    await user.click(screen.getByRole("button", { name: /^All$/ }));
+    expect(await screen.findByText(/1 lifetime completed jobs/)).toBeInTheDocument();
+    expect(screen.getAllByText("#9000").length).toBeGreaterThan(0);
   });
 });
