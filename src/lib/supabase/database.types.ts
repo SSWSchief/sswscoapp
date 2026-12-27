@@ -759,6 +759,10 @@ export interface Database {
         Args: { customer_id: string | null; customer_name: string | null };
         Returns: string;
       };
+      roll_call_momentum: {
+        Args: { access_token: string };
+        Returns: Json;
+      };
       create_container_swap: {
         Args: {
           source_job_id: string;
