@@ -21,6 +21,15 @@ import { DispatcherBottomNav } from "./DispatcherBottomNav";
 
 export function DispatcherShell({ children }: { children: React.ReactNode }) {
   const [drawer, setDrawer] = React.useState(false);
+  const [darkTheme, setDarkTheme] = React.useState(true);
+  React.useEffect(() => {
+    try { setDarkTheme(localStorage.getItem("ssws-staff-theme") !== "light"); } catch {}
+  }, []);
+  const toggleTheme = () => {
+    const next = !darkTheme;
+    setDarkTheme(next);
+    try { localStorage.setItem("ssws-staff-theme", next ? "dark" : "light"); } catch {}
+  };
   const [command, setCommand] = React.useState(false);
   const [notifications, setNotifications] = React.useState(false);
   const pathname = usePathname();
@@ -64,9 +73,11 @@ export function DispatcherShell({ children }: { children: React.ReactNode }) {
         openCommand: () => setCommand(true),
         openNotifications: () => setNotifications((n) => !n),
         unreadCount,
+        darkTheme,
+        toggleTheme,
       }}
     >
-      <div className="ow-staff app-fixed-height flex overflow-hidden bg-surface text-brand-charcoal">
+      <div className={cn("ow-staff app-fixed-height flex overflow-hidden bg-surface text-brand-charcoal", darkTheme && "ow-dark")}>
         <Sidebar />
         <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
           <EnableAlertsBanner />

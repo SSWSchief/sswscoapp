@@ -26,6 +26,10 @@ export function StatCard({
     Arrived: "pin",
     Complete: "check",
     Pending: "clock",
+    "Completed Lifetime": "clipboard",
+    "Arrived Jobs": "truck",
+    "Containers in Yard": "dumpster",
+    "Active Rentals": "calendar",
   };
   const metricIcon = metricIcons[label] ?? "dashboard";
   return (

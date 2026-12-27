@@ -7,6 +7,8 @@ interface DispatcherUI {
   openCommand: () => void;
   openNotifications: () => void;
   unreadCount: number;
+  darkTheme?: boolean;
+  toggleTheme?: () => void;
 }
 
 export const DispatcherUIContext = React.createContext<DispatcherUI | null>(

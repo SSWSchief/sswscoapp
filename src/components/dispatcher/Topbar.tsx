@@ -12,7 +12,7 @@ export function Topbar({
   title: string;
   action?: React.ReactNode;
 }) {
-  const { openDrawer, openCommand, openNotifications, unreadCount } =
+  const { openDrawer, openCommand, openNotifications, unreadCount, darkTheme, toggleTheme } =
     useDispatcherUI();
 
   return (
@@ -63,6 +63,7 @@ export function Topbar({
             </span>
           )}
         </button>
+        {toggleTheme && <button type="button" className="ow-theme-toggle" onClick={toggleTheme} aria-label={darkTheme ? "Switch to light mode" : "Switch to dark mode"} title={darkTheme ? "Light mode" : "Dark mode"}>{darkTheme ? "☀" : "☾"}</button>}
         {action}
       </div>
     </header>
