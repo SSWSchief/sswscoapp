@@ -1,0 +1,45 @@
+begin;
+select plan(12);
+
+insert into auth.users(instance_id,id,aud,role,email,encrypted_password,email_confirmed_at,raw_app_meta_data,raw_user_meta_data,created_at,updated_at)
+values ('00000000-0000-0000-0000-000000000000','50000000-0000-0000-0000-000000000081','authenticated','authenticated','swaps-dispatch@example.invalid','',now(),'{}','{}',now(),now());
+insert into public.users(id,auth_user_id,employee_id,full_name,email,role,access_role,permission_overrides,status,initials)
+values ('swaps-dispatch','50000000-0000-0000-0000-000000000081','SWP-DISP','Swap Dispatch','swaps-dispatch@example.invalid','dispatcher','dispatcher','{}','active','SD');
+insert into public.customers(id,name) values ('swaps-customer','Swap Customer');
+insert into public.dumpsters(id,code,size) values
+  ('swaps-a','SWP-A','20 Yard'), ('swaps-b','SWP-B','40 Yard'),
+  ('swaps-c','SWP-C','20 Yard'), ('swaps-other','SWP-OTHER','20 Yard');
+insert into public.jobs(id,reference,customer_id,address,phone,service_type,dumpster_size,assigned_dumpster_id,scheduled_for,traffic_instructions)
+values ('swaps-root','#9073','swaps-customer','25 Swap Way','702-555-0100','Delivery','20 Yard','swaps-a',now(),'Use east gate'),
+       ('swaps-other-job','#9074','swaps-customer','25 Swap Way','702-555-0100','Delivery','20 Yard','swaps-other',now(),'Use east gate');
+
+set local role authenticated;
+select set_config('request.jwt.claims','{"sub":"50000000-0000-0000-0000-000000000081","role":"authenticated","aal":"aal1"}',true);
+select public.advance_job_as_dispatch('swaps-root','complete');
+select public.advance_job_as_dispatch('swaps-other-job','complete');
+
+select is((public.create_container_swap('swaps-root','swaps-b',now())).reference,'#9073-1','first swap gets a separate reference under the original job');
+select is((select phone || ' ' || traffic_instructions from public.jobs where reference='#9073-1'),
+  '702-555-0100 Use east gate','booking carries over phone and access instructions');
+select is((select status::text from public.jobs where reference='#9073-1'),'pending','request remains pending');
+select is((select count(*) from public.container_placements where dumpster_id='swaps-a' and retrieved_at is null),
+  1::bigint,'request leaves the outgoing can on site');
+select throws_ok($$select public.create_container_swap('swaps-root','swaps-c',now())$$,
+  'A swap is already open for this container','duplicate request is refused');
+select lives_ok($$select public.advance_job_as_dispatch((select id from public.jobs where reference='#9073-1'),'complete')$$,
+  'dispatch can complete the swap through the normal workflow');
+select is((select retrieved_job_id from public.container_placements where dumpster_id='swaps-a'),
+  (select id from public.jobs where reference='#9073-1'),'completion closes the selected rental');
+select is((select retrieved_at is null from public.container_placements where dumpster_id='swaps-other'),
+  true,'another container at the same address remains on site');
+select is((select status::text from public.dumpsters where id='swaps-a'),'in_yard','outgoing can returns to the yard');
+select is((select status::text from public.dumpsters where id='swaps-b'),'out','replacement goes on site');
+select is((public.create_container_swap((select id from public.jobs where reference='#9073-1'),'swaps-c',now())).reference,
+  '#9073-2','the next swap uses the same parent and the next suffix');
+
+select set_config('request.jwt.claims','{"sub":"50000000-0000-0000-0000-0000000000ff","role":"authenticated","aal":"aal1"}',true);
+select throws_ok($$select public.create_container_swap('swaps-root','swaps-c',now())$$,
+  'Jobs permission required','a caller with no active employee profile cannot order a swap');
+
+select * from finish();
+rollback;

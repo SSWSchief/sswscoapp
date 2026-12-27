@@ -56,6 +56,7 @@ export default function JobDetailsPage({
     canMutate,
     openPlacements,
   } = useOperations();
+  const [swapOpen, setSwapOpen] = React.useState(false);
   const [editOpen, setEditOpen] = React.useState(false);
   const [actionsOpen, setActionsOpen] = React.useState(false);
   const [reasonMode, setReasonMode] = React.useState<
@@ -90,6 +91,15 @@ export default function JobDetailsPage({
     ? dumpsters.find((item) => item.id === job.assignedDumpsterId)
     : null;
   const rental = openPlacementForJob(job, openPlacements);
+  const rootId = job.swapRootJobId ?? job.id;
+  const root = jobs.find((item) => item.id === rootId);
+  const swaps = jobs.filter((item) => item.swapRootJobId === rootId);
+  const pendingSwap = rental && swaps.find((item) =>
+    item.swapOutgoingPlacementId === rental.id &&
+    (item.status === "pending" || item.status === "en_route" || item.status === "arrived"),
+  );
+  const outgoingPlacement = openPlacements.find((item) => item.id === job.swapOutgoingPlacementId);
+  const outgoing = dumpsters.find((item) => item.id === outgoingPlacement?.dumpsterId);
   const notes = jobNotes.filter((item) => item.jobId === job.id);
   const activities = allActivities.filter(
     (activity) => activity.jobId === job.id,
@@ -319,7 +329,36 @@ export default function JobDetailsPage({
             Job {job.reference}
           </h2>
           <JobStatusBadge status={job.status} dropOff={Boolean(rental)} />
+          {rental && !pendingSwap && (
+            <Button disabled={!canMutate || busy} onClick={() => setSwapOpen(true)}>
+              Swap
+            </Button>
+          )}
         </div>
+        {swaps.length > 0 && (
+          <Card>
+            <CardHeader title="Swap History" />
+            <ul className="space-y-2 p-4 text-sm">
+              {root && root.id !== job.id && (
+                <li>
+                  Original job{" "}
+                  <Link href={`/dispatcher/jobs/${root.id}`} className="font-medium text-brand-blue hover:underline">
+                    {root.reference}
+                  </Link>
+                </li>
+              )}
+              {swaps.map((swap) => (
+                <li key={swap.id} className="flex flex-wrap items-center gap-2">
+                  <Link href={`/dispatcher/jobs/${swap.id}`} className="font-medium text-brand-blue hover:underline">
+                    {swap.reference}
+                  </Link>
+                  {swap.status === "pending" ? "Swap Requested" : <JobStatusBadge status={swap.status} />}
+                  <span className="text-brand-steel">{formatDateTime(swap.scheduledFor)}</span>
+                </li>
+              ))}
+            </ul>
+          </Card>
+        )}
         {manualAdvanceTargets(job.status).length > 0 && (
           <Card>
             <CardHeader title="Update status from the office" />
@@ -432,9 +471,12 @@ export default function JobDetailsPage({
               />
               <Assignment
                 icon="dumpster"
-                label="Dumpster"
+                label={job.swapRootJobId ? "Replacement Container" : "Dumpster"}
                 value={dumpster?.code ?? "Unassigned"}
               />
+              {outgoing && (
+                <Assignment icon="dumpster" label="Container to Pick Up" value={outgoing.code} />
+              )}
               {job.assignedDriverId && (
                 <AssignmentAcknowledgement jobId={job.id} />
               )}
@@ -575,6 +617,9 @@ export default function JobDetailsPage({
         onClose={() => setEditOpen(false)}
         job={job}
       />
+      {swapOpen && rental && (
+        <CreateJobModal open={swapOpen} onClose={() => setSwapOpen(false)} swapFrom={{ job, placement: rental }} />
+      )}
       <ReasonDialog
         open={reasonMode === "cancel"}
         onClose={() => setReasonMode(null)}

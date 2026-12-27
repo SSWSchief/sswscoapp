@@ -14,6 +14,7 @@ import type {
 
 const state = {
   created: [] as Record<string, unknown>[],
+  swaps: [] as { source: string; input: Record<string, unknown> }[],
   customers: [] as Customer[],
 };
 
@@ -75,6 +76,10 @@ vi.mock("@/components/system/OperationsProvider", () => ({
     createJob: async (input: Record<string, unknown>) => {
       state.created.push(input);
       return { ok: true, data: {} };
+    },
+    createSwap: async (source: string, input: Record<string, unknown>) => {
+      state.swaps.push({ source, input });
+      return { ok: true, data: { reference: "#1073-1" } };
     },
     updateJob: async () => ({ ok: true, data: undefined }),
     saveTruck: async () => ({ ok: true, data: undefined }),
@@ -265,5 +270,42 @@ describe("CreateJobModal — which dumpster", () => {
       { label: "20002 · 20 Yard", disabled: false },
       { label: "40001 · 20 Yard (Active job)", disabled: true },
     ]);
+  });
+});
+
+describe("CreateJobModal — linked swap", () => {
+  afterEach(cleanup);
+
+  it("keeps the customer and site, then sends the chosen replacement and assignment", async () => {
+    state.swaps = [];
+    state.customers = customers;
+    const close = vi.fn();
+    render(
+      <CreateJobModal
+        open
+        onClose={close}
+        swapFrom={{ job: { ...jobs[0], reference: "#1073" }, placement: openPlacements[0] }}
+      />,
+    );
+    const user = userEvent.setup();
+    expect(screen.getByLabelText(/^Customer/i)).toHaveValue("Vegas GC");
+    expect(screen.getByPlaceholderText("Enter address")).toHaveValue("1 A St");
+    expect(screen.getByLabelText(/Service Type/i)).toHaveValue("Swap / Exchange");
+    const replacement = screen.getByLabelText(/Replacement Container/i);
+    expect(screen.queryByRole("option", { name: /20001/ })).not.toBeInTheDocument();
+    expect(screen.getByRole("option", { name: /40001/ })).toBeDisabled();
+    await user.selectOptions(replacement, "can-2");
+    await user.selectOptions(screen.getByLabelText(/Assign Driver/i), "drv-1");
+    await user.type(screen.getByLabelText(/Scheduled Date/i), "2026-12-29");
+    await user.click(screen.getByRole("button", { name: "Request Swap" }));
+
+    expect(state.swaps).toEqual([
+      { source: "job-delivered", input: expect.objectContaining({
+        assignedDumpsterId: "can-2",
+        assignedDriverId: "drv-1",
+        scheduledFor: expect.stringContaining("2026-12-29"),
+      }) },
+    ]);
+    expect(close).toHaveBeenCalledOnce();
   });
 });

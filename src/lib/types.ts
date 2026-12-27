@@ -229,7 +229,9 @@ export interface AppNotification {
 
 export interface Job {
   id: string;
-  reference: string; // e.g. "#1052"
+  reference: string; // e.g. "#1052" or "#1052-1"
+  swapRootJobId?: string | null;
+  swapOutgoingPlacementId?: string | null;
   customerId: string;
   address: string;
   phone: string;
