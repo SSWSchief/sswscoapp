@@ -1,5 +1,5 @@
 import React from "react";
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CreateJobModal } from "./CreateJobModal";
@@ -356,7 +356,8 @@ describe("Job Details — disposable linked swap", () => {
         <JobDetailsPage params={p} />
       </React.Suspense>
     );
-    const view = render(page());
+    let view!: ReturnType<typeof render>;
+    await act(async () => { view = render(page()); });
     const user = userEvent.setup();
     await user.click(await screen.findByRole("button", { name: /^Swap$/ }));
     expect(screen.getByLabelText(/^Customer/i)).toHaveValue("Vegas GC");
@@ -381,7 +382,7 @@ describe("Job Details — disposable linked swap", () => {
     }];
     view.rerender(page());
     expect(screen.queryByRole("button", { name: /^Swap$/ })).not.toBeInTheDocument();
-    view.rerender(page(Promise.resolve({ id: pending.id })));
+    await act(async () => { view.rerender(page(Promise.resolve({ id: pending.id }))); });
     expect(await screen.findByRole("button", { name: /^Swap$/ })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "#1073" })).toBeInTheDocument();
   });
