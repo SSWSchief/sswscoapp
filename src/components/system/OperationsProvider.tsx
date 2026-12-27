@@ -103,6 +103,8 @@ export type MutationResult<T> =
   | { ok: false; error: { code: string; message: string } };
 interface State {
   jobs: Job[];
+  /** Which record was explicitly fetched for the current detail route. */
+  jobDetailLoad: { id: string; status: "ready" | "missing" | "error" } | null;
   notifications: AppNotification[];
   activities: JobActivity[];
   users: User[];
@@ -134,6 +136,7 @@ interface State {
 }
 const emptyState: State = {
   jobs: [],
+  jobDetailLoad: null,
   notifications: [],
   activities: [],
   users: [],
@@ -346,6 +349,8 @@ export function OperationsProvider({
   children: React.ReactNode;
 }) {
   const pathname = usePathname();
+  const currentPath = React.useRef(pathname);
+  currentPath.current = pathname;
   const activeDomains = React.useMemo(
     () => coreDomainsForPath(pathname),
     [pathname],
@@ -535,6 +540,10 @@ export function OperationsProvider({
           );
           const rows = (jr.data ?? []) as JobRow[];
           const detailRow = detail.error ? null : (detail.data as JobRow | null);
+          patch.jobDetailLoad = activeJobId ? {
+            id: activeJobId,
+            status: detail.error ? "error" : detailRow ? "ready" : "missing",
+          } : null;
           if (detailRow && !rows.some((row) => row.id === detailRow.id))
             rows.push(detailRow);
           // Older jobs can belong to a chain outside the scheduling window.
@@ -721,6 +730,8 @@ export function OperationsProvider({
           : undefined;
         profile =
           fromDirectory ?? (await attachAvatarUrls(db, [profile]))[0];
+        // An older list refresh must not overwrite the newly loaded detail.
+        if (currentPath.current !== pathname) return;
         setState((previous) => ({
           ...previous,
           ...patch,
@@ -735,6 +746,7 @@ export function OperationsProvider({
           durationMs: Date.now() - started,
         });
       } catch (error) {
+        if (currentPath.current !== pathname) return;
         log("error", "operations_refresh_failed", {
           ...operationErrorContext(error),
           domains: [...domains],
@@ -748,7 +760,7 @@ export function OperationsProvider({
         );
       }
     },
-    [activeDomains, activeEmployeeId, activeJobId, activeTruckId],
+    [activeDomains, activeEmployeeId, activeJobId, activeTruckId, pathname],
   );
   React.useEffect(() => {
     void refresh();
