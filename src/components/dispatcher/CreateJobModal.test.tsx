@@ -331,11 +331,13 @@ describe("Job Details — disposable linked swap", () => {
     cleanup();
     state.pageJobs = null;
     state.pagePlacements = null;
+    vi.unstubAllGlobals();
   });
 
   it("opens the real Swap button, books a replacement, hides duplicate requests, and shows the next swap", async () => {
     state.swaps = [];
     state.customers = customers;
+    vi.stubGlobal("React", React); // Vitest uses the classic JSX transform for child components.
     const original: Job = {
       id: "job-delivered", reference: "#1073", customerId: "cust-1",
       address: "1 A St", phone: "702-555-0100", serviceType: "Delivery",
