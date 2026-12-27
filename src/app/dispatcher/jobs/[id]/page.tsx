@@ -69,6 +69,7 @@ export default function JobDetailsPage({
     "cancel" | "complete" | "archive" | null
   >(null);
   const [busy, setBusy] = React.useState(false);
+  const closePastSwap = React.useCallback(() => { if (!busy) setPastOpen(false); }, [busy]);
   const [correctionOpen, setCorrectionOpen] = React.useState(false);
   const [correctedDumpsterId, setCorrectedDumpsterId] = React.useState("");
   const [correctionReason, setCorrectionReason] = React.useState("");
@@ -277,7 +278,7 @@ export default function JobDetailsPage({
                   <div className="absolute right-0 top-full z-50 mt-2 w-44 overflow-hidden rounded border border-brand-ice bg-white shadow-card">
                     <button
                       type="button"
-                      disabled={!canMutate || busy}
+                      disabled={!canMutate || busy || Boolean(job.historicalSwapSourceJobId)}
                       onClick={() => {
                         setActionsOpen(false);
                         setEditOpen(true);
@@ -633,7 +634,7 @@ export default function JobDetailsPage({
           </div>
         )}
       </Modal>
-      <Modal open={pastOpen} onClose={() => { if (!busy) setPastOpen(false); }} title="Record Past Swap">
+      <Modal open={pastOpen} onClose={closePastSwap} title="Record Past Swap">
         <div className="space-y-4 p-5">
           <p className="text-sm text-brand-steel">Record a swap that already happened for {job.reference}. This adds a completed historical job only; it does not dispatch work, notify customers or drivers, or change current inventory and rentals.</p>
           <label className="block text-sm font-medium">Replacement container

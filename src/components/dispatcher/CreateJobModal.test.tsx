@@ -436,7 +436,8 @@ describe("Historical swap correction", () => {
     await user.selectOptions(screen.getByLabelText(/Replacement container/i), "can-3");
     fireEvent.change(screen.getByLabelText(/Actual swap date/i), { target: { value: "2026-09-01" } });
     expect(screen.getByLabelText(/Actual swap date/i)).toHaveValue("2026-09-01");
-    fireEvent.change(screen.getByLabelText(/Correction reason/i), { target: { value: "Missed work order" } });
+    await user.type(screen.getByLabelText(/Correction reason/i), "Missed work order");
+    expect(screen.getByLabelText(/Correction reason/i)).toHaveValue("Missed work order");
     expect(screen.getByRole("button", { name: "Record Completed Swap" })).toBeEnabled();
     await user.click(screen.getByRole("button", { name: "Record Completed Swap" }));
     await waitFor(() => expect(state.pastSwaps).toEqual([["job-delivered", "can-3", "2026-09-01", "Missed work order"]]));
