@@ -31,4 +31,32 @@ describe("shared form and modal accessibility", () => {
     await user.keyboard("{Escape}");
     expect(onClose).toHaveBeenCalledOnce();
   });
+  it("preserves input focus across parent state updates and uses the latest close callback", async () => {
+    const user = userEvent.setup();
+    const onClose = vi.fn();
+    function Example() {
+      const [open, setOpen] = React.useState(false);
+      const [reference, setReference] = React.useState("");
+      return (
+        <>
+          <Button onClick={() => setOpen(true)}>Open form</Button>
+          <Modal open={open} title="Record payment" onClose={() => { onClose(reference); setOpen(false); }} footer={<Button>Save</Button>}>
+            <Input aria-label="Reference" value={reference} onChange={(event) => setReference(event.target.value)} />
+          </Modal>
+        </>
+      );
+    }
+    render(<Example />);
+    const trigger = screen.getByRole("button", { name: "Open form" });
+    await user.click(trigger);
+    const input = screen.getByLabelText("Reference");
+    await user.click(input);
+    await user.keyboard("12345");
+    expect(input).toHaveValue("12345");
+    expect(input).toHaveFocus();
+    await user.keyboard("{Escape}");
+    expect(onClose).toHaveBeenCalledWith("12345");
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(trigger).toHaveFocus();
+  });
 });
