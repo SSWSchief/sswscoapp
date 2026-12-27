@@ -136,6 +136,7 @@ export interface JobRow extends Record<string, unknown> {
   expected_pickup_at?: string | null;
   swap_root_job_id?: string | null;
   swap_outgoing_placement_id?: string | null;
+  historical_swap_source_job_id?: string | null;
   status: JobStatus;
   notes: string;
   traffic_instructions: string | null;
@@ -778,6 +779,14 @@ export interface Database {
       roll_call_momentum: {
         Args: { access_token: string };
         Returns: Json;
+      };
+      completed_job_history: {
+        Args: { from_at?: string | null; through_at?: string | null };
+        Returns: { job_id: string; job: Json; completed_at: string; estimated_date: boolean }[];
+      };
+      record_historical_swap: {
+        Args: { source_job_id: string; replacement_id: string; completed_on: string; correction_reason: string };
+        Returns: JobRow;
       };
       create_container_swap: {
         Args: {

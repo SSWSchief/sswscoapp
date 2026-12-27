@@ -232,6 +232,8 @@ export interface Job {
   reference: string; // e.g. "#1052" or "#1052-1"
   swapRootJobId?: string | null;
   swapOutgoingPlacementId?: string | null;
+  historicalSwapSourceJobId?: string | null;
+  completionDateEstimated?: boolean;
   customerId: string;
   address: string;
   phone: string;

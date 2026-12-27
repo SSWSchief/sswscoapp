@@ -1,9 +1,10 @@
 import React from "react";
-import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CreateJobModal } from "./CreateJobModal";
 import JobDetailsPage from "@/app/dispatcher/jobs/[id]/page";
+import JobsPage from "@/app/dispatcher/jobs/page";
 import type {
   ContainerPlacement,
   Customer,
@@ -16,6 +17,9 @@ import type {
 const state = {
   created: [] as Record<string, unknown>[],
   swaps: [] as { source: string; input: Record<string, unknown> }[],
+  pastSwaps: [] as string[][],
+  historyCalls: [] as (string | undefined)[][],
+  historyJobs: [] as Job[],
   customers: [] as Customer[],
   pageJobs: null as Job[] | null,
   pagePlacements: null as ContainerPlacement[] | null,
@@ -77,6 +81,7 @@ vi.mock("@/components/system/OperationsProvider", () => ({
     hydrated: true,
     activities: [],
     jobNotes: [],
+    totals: { jobs: 16 },
     trucks,
     canMutate: true,
     createJob: async (input: Record<string, unknown>) => {
@@ -85,6 +90,10 @@ vi.mock("@/components/system/OperationsProvider", () => ({
     },
     createSwap: async (source: string, input: Record<string, unknown>) => {
       state.swaps.push({ source, input });
+      return { ok: true, data: { reference: "#1073-1" } };
+    },
+    recordHistoricalSwap: async (...args: string[]) => {
+      state.pastSwaps.push(args);
       return { ok: true, data: { reference: "#1073-1" } };
     },
     updateJob: async () => ({ ok: true, data: undefined }),
@@ -103,6 +112,20 @@ vi.mock("@/components/dispatcher/Topbar", () => ({
 }));
 vi.mock("@/components/dispatcher/JobConfirmation", () => ({
   JobConfirmationCard: () => null,
+  JobConfirmationBadge: () => null,
+  useJobConfirmationStates: () => new Map(),
+}));
+
+vi.mock("next/navigation", () => ({
+  useSearchParams: () => new URLSearchParams("status=complete"),
+  notFound: () => { throw new Error("Not found"); },
+}));
+vi.mock("@/lib/completed-job-history", () => ({
+  completionDate: (job: Job) => job.timeline.find((e) => e.type === "completed")?.at ?? job.scheduledFor,
+  loadCompletedJobHistory: async (from?: string, to?: string) => {
+    state.historyCalls.push([from, to]);
+    return state.historyJobs.filter((job) => !from || !to || (job.scheduledFor.slice(0,10) >= from && job.scheduledFor.slice(0,10) <= to));
+  },
 }));
 
 const fillRequired = async (user: ReturnType<typeof userEvent.setup>) => {
@@ -387,5 +410,67 @@ describe("Job Details — disposable linked swap", () => {
     await act(async () => { view.rerender(page(Promise.resolve({ id: pending.id }))); });
     expect(await screen.findByRole("button", { name: /^Swap$/ })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "#1073" })).toBeInTheDocument();
+  });
+});
+
+describe("Historical swap correction", () => {
+  afterEach(() => { cleanup(); state.pageJobs = null; state.pagePlacements = null; vi.unstubAllGlobals(); });
+  it("records a completed exchange on a closed job without requesting live dispatch", async () => {
+    vi.stubGlobal("React", React);
+    state.customers = customers;
+    state.swaps = [];
+    state.pastSwaps = [];
+    state.pagePlacements = [];
+    state.pageJobs = [{
+      id: "job-delivered", reference: "#1073", customerId: "cust-1",
+      address: "1 A St", phone: "702-555-0100", serviceType: "Delivery",
+      dumpsterSize: "20 Yard", assignedDriverId: null, assignedTruckId: null,
+      assignedDumpsterId: "can-1", scheduledFor: "2026-08-01T12:00:00Z",
+      status: "complete", notes: "", salesRepId: null, photos: [], timeline: [],
+    }];
+    const params = Promise.resolve({ id: "job-delivered" });
+    await act(async () => { render(<React.Suspense fallback={<div>Loading</div>}><JobDetailsPage params={params} /></React.Suspense>); });
+    const user = userEvent.setup();
+    expect(screen.queryByRole("button", { name: /^Swap$/ })).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Record Past Swap" }));
+    await user.selectOptions(screen.getByLabelText(/Replacement container/i), "can-3");
+    fireEvent.change(screen.getByLabelText(/Actual swap date/i), { target: { value: "2026-09-01" } });
+    expect(screen.getByLabelText(/Actual swap date/i)).toHaveValue("2026-09-01");
+    await user.type(screen.getByLabelText(/Correction reason/i), "Missed work order");
+    expect(screen.getByLabelText(/Correction reason/i)).toHaveValue("Missed work order");
+    expect(screen.getByRole("button", { name: "Record Completed Swap" })).toBeEnabled();
+    await user.click(screen.getByRole("button", { name: "Record Completed Swap" }));
+    await waitFor(() => expect(state.pastSwaps).toEqual([["job-delivered", "can-3", "2026-09-01", "Missed work order"]]));
+    expect(state.swaps).toEqual([]);
+  });
+});
+
+describe("Lifetime completed work", () => {
+  afterEach(() => { cleanup(); state.pageJobs = null; state.historyJobs = []; vi.unstubAllGlobals(); });
+  it("loads old completed jobs independently of the dispatch window and filters by date range", async () => {
+    vi.stubGlobal("React", React);
+    state.customers = customers;
+    state.pageJobs = [];
+    state.historyCalls = [];
+    state.historyJobs = [{
+      id: "old-job", reference: "#9000", customerId: "cust-1", address: "1 A St",
+      phone: "", serviceType: "Delivery", dumpsterSize: "20 Yard",
+      assignedDriverId: null, assignedTruckId: null, assignedDumpsterId: null,
+      scheduledFor: "2026-08-01T12:00:00Z", status: "complete", notes: "",
+      salesRepId: null, photos: [], timeline: [{type:"completed",at:"2026-08-01T12:00:00Z"}],
+    }];
+    render(<JobsPage />);
+    expect(await screen.findByText("1 completed jobs")).toBeInTheDocument();
+    expect(screen.getAllByText("#9000").length).toBeGreaterThan(0);
+    const user = userEvent.setup();
+    await user.selectOptions(screen.getByLabelText("Completed jobs"), "range");
+    const from = screen.getByLabelText("From");
+    const through = screen.getByLabelText("Through");
+    fireEvent.change(from, { target: { value: "2026-08-01" } });
+    fireEvent.change(through, { target: { value: "2026-08-02" } });
+    await waitFor(() => expect(state.historyCalls).toContainEqual(["2026-08-01","2026-08-02"]));
+    expect(await screen.findByText("1 completed jobs")).toBeInTheDocument();
+    fireEvent.change(from, { target: { value: "2026-08-02" } });
+    await waitFor(() => expect(screen.queryAllByText("#9000")).toHaveLength(0));
   });
 });
