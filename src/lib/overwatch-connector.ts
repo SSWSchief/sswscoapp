@@ -2,8 +2,9 @@ import { createHash, randomBytes } from "node:crypto";
 import { createClient as createPublicClient } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/server";
 import { getSupabasePublicEnv } from "@/lib/supabase/env";
-import { requireAppUrl } from "@/lib/app-url";
 
+// Fixed public production origin, independent of deployment aliases and internal Next.js request URLs.
+const origin = "https://sswscoapp.vercel.app";
 const clientId = "https://chatgpt.com/oauth/client.json";
 const callback = "https://chatgpt.com/connector_platform_oauth_redirect";
 const scope = "overwatch.read";
@@ -164,8 +165,10 @@ async function mcp(request:Request,read:Read,origin:string){
 }
 export async function handleConnector(request:Request){
   try{
-    const origin=requireAppUrl(),url=new URL(request.url);
-    if(url.origin!==origin)return json({error:"not_found"},404);
+    const url=new URL(request.url);
+    // Next can normalize the server request URL to an internal origin. Use the
+    // original Host header as an alternative, but never derive OAuth URLs from it.
+    if(url.origin!==origin && request.headers.get("host")!==new URL(origin).host)return json({error:"not_found"},404);
     const path=url.pathname;
     if(path==="/.well-known/oauth-authorization-server"||path===metadataPath||path==="/.well-known/oauth-protected-resource"){
       if(request.method!=="GET")return method("GET");
