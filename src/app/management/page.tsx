@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { JobPaymentProgress } from "@/components/dispatcher/JobPaymentProgress";
 import { Topbar } from "@/components/dispatcher/Topbar";
 import { Card, CardHeader } from "@/components/ui/Card";
 import { useOperations } from "@/components/system/OperationsProvider";
@@ -109,6 +110,7 @@ export default function Page() {
           </p>
         </Card>
 
+        <JobPaymentProgress />
         <div className="portal-metric-grid">
           {metrics.map((metric) => (
             <MetricLink key={metric.label} {...metric} />

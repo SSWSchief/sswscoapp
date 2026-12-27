@@ -18,6 +18,7 @@ import { pacificDate, summarizeTime } from "@/lib/time-clock";
 import { completionDate, loadCompletedJobHistory } from "@/lib/completed-job-history";
 import { JobStatusBadge } from "@/components/ui/StatusBadge";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/ui/Table";
+import { JobPaymentProgress } from "@/components/dispatcher/JobPaymentProgress";
 import type { Job } from "@/lib/types";
 
 export default function DashboardPage() {
@@ -107,8 +108,9 @@ export default function DashboardPage() {
             <Button onClick={() => setCreateOpen(true)}><Icon name="plus" width={18} height={18} />New Job</Button>
           </div>
         </section>
+        <JobPaymentProgress />
         <div className="ow-summary-grid">
-          <Link href="/dispatcher/jobs?status=complete"><StatCard label="Completed Lifetime" value={completed?.length ?? "—"} tone="green" sublabel={historyError ? "Open history to retry" : "All recorded completions"} /></Link>
+          <Link href="/dispatcher/jobs?status=complete"><StatCard label="Completed Lifetime (Operations)" value={completed?.length ?? "—"} tone="green" sublabel={historyError ? "Open history to retry" : "All recorded completions"} /></Link>
           <Link href="/dispatcher/jobs?status=arrived"><StatCard label="Arrived Jobs" value={jobs.filter(j => j.status === "arrived").length} tone="amber" sublabel="Awaiting completion" /></Link>
           <Link href="/dispatcher/dumpsters"><StatCard label="Containers in Yard" value={`${yard}/${dumpsters.length}`} tone="blue" sublabel="Current inventory" /></Link>
           <Link href="/dispatcher/dumpsters"><StatCard label="Active Rentals" value={openPlacements.length} sublabel="Open placements" /></Link>
