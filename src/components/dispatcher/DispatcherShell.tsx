@@ -66,7 +66,7 @@ export function DispatcherShell({ children }: { children: React.ReactNode }) {
         unreadCount,
       }}
     >
-      <div className="app-fixed-height flex overflow-hidden bg-surface text-brand-charcoal">
+      <div className="ow-staff app-fixed-height flex overflow-hidden bg-surface text-brand-charcoal">
         <Sidebar />
         <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
           <EnableAlertsBanner />
@@ -85,8 +85,8 @@ export function DispatcherShell({ children }: { children: React.ReactNode }) {
             onClick={() => setDrawer(false)}
             aria-hidden="true"
           />
-          <div className="absolute left-0 top-0 h-full w-72 max-w-[88vw] bg-brand-navy text-white shadow-xl flex flex-col safe-area-bottom">
-            <div className="safe-drawer-header flex items-center justify-between px-4 border-b border-white/10 bg-white">
+          <div className="ow-nav ow-drawer absolute left-0 top-0 h-full w-72 max-w-[88vw] bg-brand-navy text-white shadow-xl flex flex-col safe-area-bottom">
+            <div className="ow-drawer-brand safe-drawer-header flex items-center justify-between px-4 border-b border-white/10 bg-white">
               <LogoFull markClassName="h-20 w-44" />
               <button
                 onClick={() => setDrawer(false)}
@@ -111,13 +111,13 @@ export function DispatcherShell({ children }: { children: React.ReactNode }) {
                         href={item.href}
                         aria-current={active ? "page" : undefined}
                         className={cn(
-                          "flex items-center gap-3 rounded px-3 py-2.5 font-heading text-sm font-medium uppercase tracking-wide",
+                          "ow-nav-item flex items-center gap-3 rounded px-3 py-2.5 font-heading text-sm font-medium uppercase tracking-wide",
                           active
                             ? "bg-brand-blue text-white"
                             : "text-brand-ice hover:bg-white/10 hover:text-white",
                         )}
                       >
-                        <span className="relative flex shrink-0">
+                        <span className="ow-icon-plate relative flex shrink-0">
                           <Icon name={item.icon} width={18} height={18} />
                           {item.icon === "messages" &&
                             unreadMessageCount > 0 && (

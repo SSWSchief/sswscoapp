@@ -93,6 +93,13 @@ export default function Page() {
     <>
       <Topbar title="Management Overview" />
       <div className="portal-content portal-stack">
+        <section className="ow-hero ow-hero-management" aria-label="SSWS Management">
+          <div className="ow-hero-copy">
+            <p className="ow-hero-eyebrow">SILVER STATE WASTE SOLUTIONS</p>
+            <h2 className="font-heading">Management Command</h2>
+            <p className="ow-hero-slogan">Built for jobs that don’t stop.</p>
+          </div>
+        </section>
         <Card className="portal-card-pad">
           <p className="font-heading text-xs font-semibold uppercase tracking-wide text-brand-blue">
             Administrator oversight

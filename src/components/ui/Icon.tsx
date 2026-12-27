@@ -74,17 +74,17 @@ const paths: Record<IconName, React.ReactNode> = {
   ),
   truck: (
     <>
-      <path d="M3 6h11v9H3z" />
-      <path d="M14 9h4l3 3v3h-7z" />
-      <circle cx="7" cy="18" r="1.6" />
-      <circle cx="17" cy="18" r="1.6" />
+      <path d="M2 16v-3l3-4h5l2 5h10v3M2 16h10M12 13l4-8 3 1-2 8" />
+      <path d="M16 5l3 1 2 3" />
+      <circle cx="5" cy="18" r="2" />
+      <circle cx="15" cy="18" r="2" />
+      <circle cx="20" cy="18" r="2" />
     </>
   ),
   dumpster: (
     <>
-      <path d="M3 7h18l-2 12H5L3 7z" />
-      <path d="M3 7l1-3h16l1 3" />
-      <path d="M9 11v4M15 11v4" />
+      <path d="M2 7.5 18 4 22 6.5 6 10zM2 7.5l2 11L19 21l3-14.5M6 10l2 10M10 9l1.5 11.5M14 8l1 12.5M18 4l-1 16.5" />
+      <path d="M3.5 16.5 19.5 19" />
     </>
   ),
   employees: (
