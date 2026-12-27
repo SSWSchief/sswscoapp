@@ -16,14 +16,15 @@ export function Topbar({
     useDispatcherUI();
 
   return (
-    <header className="safe-topbar safe-area-x shrink-0 bg-white border-b border-brand-ice/70 flex items-center justify-between gap-2 sm:gap-3">
+    <header className="ow-topbar safe-topbar safe-area-x shrink-0 bg-white border-b border-brand-ice/70 flex items-center justify-between gap-2 sm:gap-3">
       <div className="flex items-center gap-2 min-w-0">
         <button
           onClick={openDrawer}
-          className="md:hidden rounded p-2 -ml-2 text-brand-steel hover:bg-brand-mist"
+          className="ow-menu-trigger md:hidden flex items-center gap-1.5 rounded p-2 -ml-2 text-brand-steel hover:bg-brand-mist"
           aria-label="Open menu"
         >
           <Icon name="menu" />
+          <span className="text-xs font-semibold">Menu</span>
         </button>
         <h1 className="truncate font-heading text-lg font-semibold uppercase tracking-normal text-brand-charcoal min-[390px]:text-xl min-[390px]:tracking-wide">
           {title}

@@ -75,6 +75,13 @@ export default function DashboardPage() {
       />
 
       <div className="portal-content portal-stack">
+        <section className="ow-hero ow-hero-operations" aria-label="SSWS Operations Command">
+          <div className="ow-hero-copy">
+            <p className="ow-hero-eyebrow">SOUTHERN NEVADA · OPERATIONS</p>
+            <h2 className="font-heading">Operations Command</h2>
+            <p className="ow-hero-slogan">Built for jobs that don’t stop.</p>
+          </div>
+        </section>
         <Card>
           <CardHeader title="Needs Attention" />
           <div className="grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-5">

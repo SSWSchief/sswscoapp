@@ -36,7 +36,7 @@ export function Button({
   return (
     <button
       className={cn(
-        "inline-flex items-center justify-center rounded font-heading font-semibold uppercase tracking-wide transition-colors",
+        "ow-button inline-flex items-center justify-center rounded font-heading font-semibold uppercase tracking-wide transition-colors",
         "focus:outline-none focus-visible:ring-2 focus-visible:ring-offset-1",
         "active:translate-y-px",
         "disabled:opacity-50 disabled:pointer-events-none",

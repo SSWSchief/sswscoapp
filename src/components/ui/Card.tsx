@@ -12,7 +12,7 @@ export function Card({
         // Text inside a night-mode card inherits from here rather than from
         // `body`, which is charcoal: a title that named no colour of its own
         // used to render near-black on the near-black card.
-        "rounded-card bg-white border border-brand-ice/60 shadow-card dark:border-white/10 dark:bg-gray-900 dark:text-gray-100",
+        "ow-card rounded-card bg-white border border-brand-ice/60 shadow-card dark:border-white/10 dark:bg-gray-900 dark:text-gray-100",
         className,
       )}
       {...props}
@@ -34,7 +34,7 @@ export function CardHeader({
   return (
     <div
       className={cn(
-        "flex flex-wrap items-center justify-between gap-3 border-b border-brand-ice/50 px-4 py-4 dark:border-white/10 sm:px-5",
+        "ow-card-header flex flex-wrap items-center justify-between gap-3 border-b border-brand-ice/50 px-4 py-4 dark:border-white/10 sm:px-5",
         className,
       )}
     >

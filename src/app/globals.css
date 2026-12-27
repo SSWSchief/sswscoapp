@@ -269,3 +269,83 @@ a {
   background: #95989d;
   background-clip: content-box;
 }
+
+/* Overwatch Industrial — isolated presentation layer. No route, auth, data,
+ * or mutation behavior is implemented here. Existing status color classes
+ * remain intact, with contrast-aware surfaces and focus indicators. */
+.ow-nav {
+  background: linear-gradient(155deg, #102a49, #0a1728 45%, #0b1727 82%, #103154);
+  border-right: 1px solid #45617c;
+  box-shadow: 6px 0 20px #07111e30;
+  color: #dce7f3;
+}
+.ow-nav nav { scrollbar-color: #6382a2 #0a1728; scrollbar-width: auto; }
+.ow-brand {
+  min-height: 96px;
+  background: linear-gradient(105deg, #0c192b, #12365d);
+  border-bottom: 2px solid #619bd0;
+  box-shadow: 0 3px 16px #0003;
+}
+.ow-brand-logo { background: #fff; border: 1px solid #8ba5bd; border-radius: 6px; flex: none; }
+.ow-brand-name { font-weight: 700; font-size: 1.3rem; letter-spacing: .08em; color: #eef4ff; line-height: 1.15; }
+.ow-brand-sub { font-size: .56rem; font-weight: 700; letter-spacing: .08em; color: #b1c7da; margin-top: .35rem; }
+.ow-nav-item {
+  min-height: 44px;
+  white-space: normal;
+  line-height: 1.22;
+  font-size: .8rem;
+  letter-spacing: .035em;
+  border: 1px solid transparent;
+}
+.ow-nav-item[aria-current="page"] {
+  background: linear-gradient(100deg,#105499,#17446e 65%,#193652);
+  border-color: #6892b9;
+  box-shadow: inset 3px 0 #b1c7da, inset 0 1px #fff2, 0 4px 8px #0003;
+}
+.ow-icon-plate, .ow-metric-icon {
+  display: inline-grid; place-items: center; flex: none;
+  background: linear-gradient(140deg,#536577,#20344a 38%,#101d2e 72%,#314a62);
+  border: 1px solid #708aa4;
+  color: #e2effb;
+  box-shadow: inset 0 1px #fff3, inset 0 -1px #0008, 0 2px 5px #0004;
+  border-radius: 5px 2px 5px 2px;
+}
+.ow-icon-plate { width: 29px; height: 29px; }
+.ow-icon-plate svg, .ow-metric-icon svg { filter: drop-shadow(0 1px 1px #0008); }
+.ow-topbar { background: linear-gradient(110deg,#102842,#0b192a); color: #e9f1fa; border-color: #476583; box-shadow: 0 4px 10px #0002; }
+.ow-topbar h1 { color: #f1f6fb; letter-spacing: .045em; }
+.ow-topbar button[aria-label="Open menu"], .ow-topbar button[aria-label="Search"], .ow-topbar button[aria-label^="Notifications"], .ow-topbar kbd { color: #d8e4f3; border-color: #58738f; }
+.ow-topbar button[aria-label="Open menu"]:hover, .ow-topbar button[aria-label="Search"]:hover, .ow-topbar button[aria-label^="Notifications"]:hover { background: #1c3b5c; }
+.ow-menu-trigger { white-space: nowrap; }
+.ow-staff { background: radial-gradient(ellipse at 80% 0%,#d9e7f4 0%,#eaf1f7 48%,#eef3f7 100%); }
+.ow-staff .ow-card { border-color: #b0c4d7; border-radius: 7px; box-shadow: 0 4px 16px #12334e13; }
+.ow-staff .ow-card-header { background: linear-gradient(120deg,#e7eff7,#f9fbfd); border-bottom-color: #b4c7da; border-left: 3px solid #105499; }
+.ow-staff .ow-card-header h2 { font-size: 1.05rem; letter-spacing: .055em; }
+.ow-staff .ow-button.bg-brand-blue { background: linear-gradient(135deg,#2369ad,#105499 65%,#0a3b72); border: 1px solid #619bd0; box-shadow: inset 0 1px #fff3, 0 3px 8px #052f6630; }
+.ow-staff .ow-button.bg-brand-blue:hover { background: #052f66; }
+.ow-staff .ow-metric { position: relative; min-height: 108px; padding-left: 4.9rem; color: #eff5fc; background: linear-gradient(140deg,#203950,#10243a); border-color: #597896; box-shadow: inset 0 1px #b1c7da33,0 7px 16px #10263d20; }
+.ow-staff .ow-metric:before { content: ""; position: absolute; inset: 0 0 auto; height: 2px; background: linear-gradient(90deg,#105499,#619bd0,#b1c7da,transparent); }
+.ow-metric-icon { position: absolute; top: 1.2rem; left: 1rem; width: 46px; height: 46px; }
+.ow-staff .ow-metric .text-brand-charcoal { color:#f2f6fa; }
+.ow-staff .ow-metric .text-brand-blue { color:#91c5f0; }
+.ow-staff .ow-metric .text-status-complete { color:#86dbb1; }
+.ow-staff .ow-metric .text-status-pending { color:#f4c183; }
+.ow-staff .ow-metric .text-brand-steel { color:#b1c7da; }
+.ow-hero { min-height: 194px; display:flex; align-items:center; position:relative; isolation:isolate; overflow:hidden; border:1px solid #5d7b97; border-radius:8px; box-shadow:0 8px 24px #09223b2c; background-color:#102b47; color:#f1f6fc; }
+.ow-hero-operations { background-image:linear-gradient(105deg,#091827 0%,#0d233c 45%,#0f4175a0 100%),repeating-linear-gradient(135deg,#355a7e 0px,#355a7e 1px,#152a42 1px,#152a42 13px); }
+.ow-hero-management { background-image:linear-gradient(105deg,#091827,#10365b 55%,#165493b0),repeating-linear-gradient(135deg,#355a7e 0px,#355a7e 1px,#152a42 1px,#152a42 13px); }
+.ow-hero:before { content:''; position:absolute; right:5%; top:15%; bottom:15%; width:30%; background:url('/brand/sswsco-stripe-logo.png') center / contain no-repeat; opacity:.82; filter:drop-shadow(0 3px 8px #0006); z-index:-1; }
+.ow-hero:after { content:""; position:absolute; bottom:0; left:0; right:0; height:3px; background:linear-gradient(90deg,#105499,#619bd0,#b1c7da,#294a70); }
+.ow-hero-copy { padding:1.5rem 1.75rem; max-width:66%; text-shadow:0 2px 6px #0008; }
+.ow-hero-eyebrow { color:#b1c7da; font-size:.65rem; font-weight:700; letter-spacing:.13em; }
+.ow-hero h2 { font-size:clamp(2rem,4.2vw,3.4rem); font-weight:700; text-transform:uppercase; line-height:1.03; margin:.45rem 0 .65rem; letter-spacing:.03em; }
+.ow-hero-slogan { font-weight:700; font-size:.85rem; letter-spacing:.065em; text-transform:uppercase; color:#dbe9f7; }
+@media (max-width: 767px) {
+  .ow-hero { min-height:160px; }
+  .ow-hero-copy { max-width:90%; padding:1rem; }
+  .ow-hero h2 { font-size:1.9rem; }
+  .ow-hero:before { opacity:.16; width:50%; right:0; }
+  .ow-staff .ow-metric { padding-left:3.9rem; min-height:105px; }
+  .ow-metric-icon { width:36px; height:36px; left:.75rem; top:1.05rem; }
+  .ow-metric-icon svg { width:22px; height:22px; }
+}

@@ -1,5 +1,6 @@
 import { cn } from "@/lib/utils";
 import { Card } from "./Card";
+import { Icon, type IconName } from "./Icon";
 
 /** The four KPI tiles on the dispatcher dashboard. */
 export function StatCard({
@@ -20,8 +21,16 @@ export function StatCard({
     amber: "text-status-pending",
   }[tone];
 
+  const metricIcons: Record<string, IconName> = {
+    "En Route": "truck",
+    Arrived: "pin",
+    Complete: "check",
+    Pending: "clock",
+  };
+  const metricIcon = metricIcons[label] ?? "dashboard";
   return (
-    <Card className="p-5">
+    <Card className="ow-metric p-5">
+      <span className="ow-metric-icon"><Icon name={metricIcon} width={26} height={26} /></span>
       <div
         className={cn(
           "font-heading text-4xl font-bold leading-none",
