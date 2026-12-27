@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { Topbar } from "@/components/dispatcher/Topbar";
 import { CreateJobModal } from "@/components/dispatcher/CreateJobModal";
@@ -14,11 +14,15 @@ import { RelativeTime } from "@/components/ui/RelativeTime";
 import { useOperations } from "@/components/system/OperationsProvider";
 import { useExpandedOperations } from "@/components/system/ExpandedOperationsProvider";
 import { jobsForPacificDay } from "@/lib/job-dates";
-import { summarizeTime } from "@/lib/time-clock";
+import { pacificDate, summarizeTime } from "@/lib/time-clock";
+import { completionDate, loadCompletedJobHistory } from "@/lib/completed-job-history";
+import { JobStatusBadge } from "@/components/ui/StatusBadge";
+import { Table, TBody, TD, TH, THead, TR } from "@/components/ui/Table";
+import type { Job } from "@/lib/types";
 
 export default function DashboardPage() {
   const [createOpen, setCreateOpen] = useState(false);
-  const { jobs, activities, users, openPlacements, timeEntries, timeRequests } =
+  const { jobs, activities, users, openPlacements, timeEntries, timeRequests, dumpsters, customers } =
     useOperations();
   const { pretripSubmissions, invoices } = useExpandedOperations();
   const todaysJobs = jobsForPacificDay(jobs);
@@ -61,6 +65,26 @@ export default function DashboardPage() {
     dumpstersOut: openPlacements.length,
   };
   const activity = activities.slice(0, 4);
+  const [completed, setCompleted] = useState<Job[] | null>(null);
+  const [historyError, setHistoryError] = useState(false);
+  useEffect(() => {
+    let active = true;
+    void loadCompletedJobHistory().then((rows) => {
+      if (active) { setCompleted(rows); setHistoryError(false); }
+    }).catch(() => { if (active) setHistoryError(true); });
+    return () => { active = false; };
+  }, [jobs]);
+  const yard = dumpsters.filter((d) => d.status === "in_yard").length;
+  const recent = [...new Map([...jobs, ...(completed ?? [])].map((j) => [j.id, j])).values()]
+    .sort((a, b) => (b.status === "complete" ? completionDate(b) : b.scheduledFor)
+      .localeCompare(a.status === "complete" ? completionDate(a) : a.scheduledFor)).slice(0, 5);
+  const monthKeys = Array.from({ length: 4 }, (_, i) => {
+    const today = pacificDate(new Date());
+    const month = new Date(Date.UTC(Number(today.slice(0, 4)), Number(today.slice(5, 7)) - 1 - (3-i), 1));
+    return { key: month.toISOString().slice(0, 7), label: month.toLocaleDateString("en-US", { month: "short", timeZone: "UTC" }) };
+  });
+  const monthly = monthKeys.map(m => ({ ...m, value: completed?.filter(j => pacificDate(completionDate(j)).startsWith(m.key)).length ?? 0 }));
+  const maximum = Math.max(1, ...monthly.map(m => m.value));
 
   return (
     <>
@@ -78,13 +102,42 @@ export default function DashboardPage() {
         <section className="ow-hero ow-hero-operations" aria-label="SSWS Operations Command">
           <div className="ow-hero-copy">
             <p className="ow-hero-eyebrow">SOUTHERN NEVADA · OPERATIONS</p>
-            <h2 className="font-heading">Operations Command</h2>
+            <h2 className="font-heading">Operations<br />Command</h2>
             <p className="ow-hero-slogan">Built for jobs that don’t stop.</p>
+            <Button onClick={() => setCreateOpen(true)}><Icon name="plus" width={18} height={18} />New Job</Button>
           </div>
         </section>
-        <Card>
+        <div className="ow-summary-grid">
+          <Link href="/dispatcher/jobs?status=complete"><StatCard label="Completed Lifetime" value={completed?.length ?? "—"} tone="green" sublabel={historyError ? "Open history to retry" : "All recorded completions"} /></Link>
+          <Link href="/dispatcher/jobs?status=arrived"><StatCard label="Arrived Jobs" value={jobs.filter(j => j.status === "arrived").length} tone="amber" sublabel="Awaiting completion" /></Link>
+          <Link href="/dispatcher/dumpsters"><StatCard label="Containers in Yard" value={`${yard}/${dumpsters.length}`} tone="blue" sublabel="Current inventory" /></Link>
+          <Link href="/dispatcher/dumpsters"><StatCard label="Active Rentals" value={openPlacements.length} sublabel="Open placements" /></Link>
+        </div>
+        <div className="ow-preview-grid">
+          <Card>
+            <CardHeader title="Dispatch & Job History" action={<Link className="text-brand-blue text-sm" href="/dispatcher/jobs">All jobs →</Link>} />
+            {recent.length ? <Table><THead><TH>Job #</TH><TH>Customer</TH><TH>Service</TH><TH>Status</TH><TH>Date</TH></THead><TBody>
+              {recent.map(j => <TR key={j.id}><TD><Link className="font-semibold text-brand-blue" href={`/dispatcher/jobs/${j.id}`}>{j.reference}</Link></TD><TD>{customers.find(c => c.id === j.customerId)?.name ?? "—"}</TD><TD>{j.serviceType}<p className="text-xs text-brand-steel">{j.dumpsterSize}</p></TD><TD><JobStatusBadge status={j.status} /></TD><TD className="whitespace-nowrap">{pacificDate(j.status === "complete" ? completionDate(j) : j.scheduledFor)}</TD></TR>)}
+            </TBody></Table> : <p className="p-5 text-brand-steel">No jobs recorded.</p>}
+            <div className="ow-panel-footer">{recent.length} recent jobs · <Link href="/dispatcher/jobs?status=complete">Completed history →</Link></div>
+          </Card>
+          <Card>
+            <CardHeader title="Container Inventory" action={<Link className="text-brand-blue text-sm" href="/dispatcher/dumpsters">Dumpsters →</Link>} />
+            <div className="ow-inventory-photo" role="img" aria-label="Silver State roll-off equipment" />
+            <div className="ow-inventory-body">
+              <div className="ow-gauge" aria-label={`${yard} out of ${dumpsters.length} in yard`}><svg viewBox="0 0 110 110" aria-hidden="true"><circle cx="55" cy="55" r="46" fill="none" stroke="#304358" strokeWidth="12" /><circle cx="55" cy="55" r="46" fill="none" stroke="#619bd0" strokeWidth="12" pathLength="100" strokeDasharray={`${dumpsters.length ? yard / dumpsters.length * 100 : 0} 100`} transform="rotate(-90 55 55)" /></svg><div><b>{yard}/{dumpsters.length}</b><small>IN YARD</small></div></div>
+              <div className="ow-inventory-legend">{["10 Yard", "20 Yard", "30 Yard", "40 Yard"].filter(size => dumpsters.some(d=>d.size===size)).map(size => <div key={size}><span>{size}</span><b>{dumpsters.filter(d=>d.size===size).length}</b></div>)}<div><span>On site</span><b>{openPlacements.length}</b></div></div>
+            </div>
+          </Card>
+        </div>
+        <div className="ow-preview-grid ow-preview-equal">
+          <Card>
+            <CardHeader title="Completed Jobs by Month" action={<Link className="text-brand-blue text-sm" href="/dispatcher/reports">View reports →</Link>} />
+            {completed && !historyError ? <div className="ow-chart" role="img" aria-label={monthly.map(m => `${m.label}: ${m.value}`).join(", ")}><svg viewBox="0 0 400 160" preserveAspectRatio="xMidYMid meet" aria-hidden="true"><defs><linearGradient id="ow-bar-fill" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stopColor="#619bd0" /><stop offset="100%" stopColor="#105499" /></linearGradient></defs>{[25,50,75,100,125].map(y => <line key={y} x1="0" x2="400" y1={y} y2={y} stroke="#304358" />)}{monthly.map((m,i) => { const h=m.value/maximum*96; const x=i*100+25; return <g key={m.key}><rect x={x} y={125-h} width="50" height={h} rx="3" fill="url(#ow-bar-fill)" stroke="#619bd0" /><text x={x+25} y={Math.max(12,120-h)} textAnchor="middle" fill="#f2f6fb" fontSize="12">{m.value}</text><text x={x+25} y="147" textAnchor="middle" fill="#a8b8ca" fontSize="12">{m.label}</text></g>; })}</svg></div> : <p className="p-5 text-brand-steel">{historyError ? "Completed history is unavailable." : "Loading completion history…"}</p>}
+          </Card>
+          <Card>
           <CardHeader title="Needs Attention" />
-          <div className="grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-5">
+          <div className="grid gap-2 p-4 sm:grid-cols-2 xl:grid-cols-3">
             <AttentionLink
               label="Unassigned Jobs"
               value={unassignedJobs}
@@ -117,8 +170,9 @@ export default function DashboardPage() {
             />
           </div>
         </Card>
+        </div>
 
-        <div className="portal-metric-grid">
+        <div className="portal-metric-grid" aria-label="Today's job status">
           <StatCard value={stats.enRoute} label="En Route" tone="blue" />
           <StatCard value={stats.arrived} label="Arrived" tone="blue" />
           <StatCard value={stats.completed} label="Complete" tone="green" />
