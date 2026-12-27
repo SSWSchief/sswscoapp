@@ -27,7 +27,7 @@ const filters: { label: string; value: JobStatus | "all" }[] = [
   { label: "Pending", value: "pending" },
   { label: "En Route", value: "en_route" },
   { label: "Arrived", value: "arrived" },
-  { label: "Complete", value: "complete" },
+  { label: "Completed", value: "complete" },
 ];
 
 type JobHistoryState = { key: string; jobs: import("@/lib/types").Job[]; error: string };
@@ -74,23 +74,37 @@ function JobsPageContent() {
   const [to, setTo] = React.useState(() => pacificDate(new Date()));
   const [history, setHistory] = React.useState<JobHistoryState>({ key: "", jobs: [], error: "" });
   const showHistory = filter === "complete" && !unassignedOnly;
-  const rangeValid = period === "lifetime" || Boolean(from && to && from <= to);
-  const historyKey = period === "lifetime" ? "lifetime" : from + ":" + to;
+  const includeLifetime = filter === "all" && !todayOnly;
+  const needsHistory = showHistory || includeLifetime;
+  const historyPeriod = showHistory ? period : "lifetime";
+  const rangeValid = historyPeriod === "lifetime" || Boolean(from && to && from <= to);
+  const historyKey = historyPeriod === "lifetime" ? "lifetime" : from + ":" + to;
+  React.useEffect(() => {
+    setFilter(initialStatus);
+    setPeriod(todayOnly ? "range" : "lifetime");
+  }, [initialStatus, todayOnly]);
   const [retry, setRetry] = React.useState(0);
   React.useEffect(() => {
-    if (!showHistory || !rangeValid) return;
+    if (!needsHistory || !rangeValid) return;
     let active = true;
-    void loadCompletedJobHistory(period === "range" ? from : undefined, period === "range" ? to : undefined)
+    void loadCompletedJobHistory(historyPeriod === "range" ? from : undefined, historyPeriod === "range" ? to : undefined)
       .then((jobs) => { if (active) setHistory({ key: historyKey, jobs, error: "" }); })
       .catch(() => { if (active) setHistory({ key: historyKey, jobs: [], error: "Completed job history couldn't be loaded." }); });
     return () => { active = false; };
-  }, [showHistory, rangeValid, historyKey, period, from, to, retry, allJobs]);
+  }, [needsHistory, rangeValid, historyKey, historyPeriod, from, to, retry, allJobs]);
   const historyReady = history.key === historyKey && !history.error && rangeValid;
-
+  const source = React.useMemo(() => {
+    if (showHistory) return historyReady ? history.jobs : [];
+    if (todayOnly) return jobsForPacificDay(allJobs);
+    // Preserve active dispatch records and deduplicate lifetime completions.
+    if (includeLifetime && historyReady) return [...new Map([
+      ...allJobs, ...history.jobs,
+    ].map(job => [job.id, job])).values()];
+    return allJobs;
+  }, [showHistory, historyReady, history.jobs, todayOnly, allJobs, includeLifetime]);
 
   const jobs = React.useMemo(() => {
     const q = query.trim().toLowerCase();
-    const source = showHistory ? (historyReady ? history.jobs : []) : todayOnly ? jobsForPacificDay(allJobs) : allJobs;
     let list = source.filter((j) => {
       if (filter === "active" && !["en_route", "arrived"].includes(j.status))
         return false;
@@ -115,15 +129,14 @@ function JobsPageContent() {
     });
     return list;
   }, [
-    allJobs,
+    source,
     customers,
     users,
     query,
     filter,
     sort,
-    todayOnly,
     unassignedOnly,
-    showHistory, historyReady, history.jobs,
+    showHistory,
   ]);
 
   return (
@@ -222,6 +235,12 @@ function JobsPageContent() {
                 </select>
               </div>
             </div>
+            {includeLifetime && historyReady && (
+              <p className="text-sm font-semibold">{history.jobs.length} lifetime completed jobs · <button type="button" className="text-brand-blue underline" onClick={() => { setPeriod("lifetime"); setFilter("complete"); }}>View completed history</button></p>
+            )}
+            {includeLifetime && !historyReady && (
+              <div className="text-sm text-brand-steel">{history.key === historyKey && history.error ? <>{history.error} Showing the current dispatch window. <button type="button" className="text-brand-blue underline" onClick={() => setRetry(n => n + 1)}>Retry</button></> : "Loading lifetime completed jobs…"}</div>
+            )}
             {showHistory && (
               <div className="flex flex-wrap items-end gap-3 border-t border-brand-ice pt-3">
                 <label className="text-sm font-medium">Completed jobs
@@ -380,14 +399,14 @@ function JobsPageContent() {
           */}
           <ListFooter
             shown={jobs.length}
-            loaded={showHistory ? historyReady ? history.jobs.length : 0 : allJobs.length}
-            total={showHistory ? historyReady ? history.jobs.length : 0 : totals.jobs}
+            loaded={source.length}
+            total={needsHistory ? source.length : totals.jobs}
             noun="jobs"
             note={
               <>
                 {filter !== "all" &&
                   `${jobStatusLabel[filter as JobStatus]} · `}
-                {showHistory ? "By completion date. Legacy jobs without a completion timestamp use the scheduled date." : "Last 30 days through next 90. Choose Complete for lifetime history."}
+                {showHistory ? "By completion date. Legacy jobs without a completion timestamp use the scheduled date." : includeLifetime && historyReady ? "Lifetime completed jobs plus the current dispatch window (last 30 days through next 90)." : "Current dispatch window: last 30 days through next 90. Choose Completed for lifetime history."}
               </>
             }
           />
