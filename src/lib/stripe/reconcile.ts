@@ -101,8 +101,10 @@ export async function applyStripeInvoiceSnapshot(
       eventCreated ?? 0,
     ),
   };
+  const checkDate = remote.metadata?.ssws_check_received_on;
+  const verifiedCheck = canonical === "paid" && remote.metadata?.ssws_payment_method === "check" && remote.amount_remaining === 0 && Number(remote.metadata?.ssws_check_amount_cents) === remote.amount_paid && Boolean(checkDate && /^\d{4}-\d{2}-\d{2}$/.test(checkDate) && Number.isFinite(Date.parse(checkDate+"T20:00:00Z")));
   if (canonical === "paid") {
-    patch.paid_at = remote.status_transitions?.paid_at
+    patch.paid_at = verifiedCheck ? new Date(checkDate+"T20:00:00Z").toISOString() : remote.status_transitions?.paid_at
       ? new Date(remote.status_transitions.paid_at * 1000).toISOString()
       : new Date().toISOString();
     patch.payment_processing_at = null;
@@ -119,6 +121,17 @@ export async function applyStripeInvoiceSnapshot(
     .select("*")
     .single();
   if (saved.error) throw saved.error;
+  // A webhook may have recorded the one full check at Stripe's bookkeeping date
+  // before check metadata was attached. Correct only that exact, single payment.
+  if (verifiedCheck && patch.paid_at) {
+    const payments = await db.from("invoice_payments").select("id,amount_cents,received_at").eq("invoice_id",local.id);
+    if (payments.error) throw payments.error;
+    const rows = payments.data ?? [];
+    if (rows.length === 1 && Number(rows[0].amount_cents) === remote.amount_paid && rows[0].received_at !== patch.paid_at) {
+      const corrected=await db.from("invoice_payments").update({received_at:patch.paid_at}).eq("id",rows[0].id);
+      if(corrected.error)throw corrected.error;
+    }
+  }
   if (local.revised_from_id && canonical !== "draft") {
     const revision = await db
       .from("invoices")
