@@ -39,7 +39,7 @@ select is((public.create_container_swap((select id from public.jobs where refere
 
 select is((select status::text from public.jobs where id='swaps-root'),'complete','original delivery stays complete');
 select is((select count(*) from public.container_placements where dumpster_id='swaps-b' and retrieved_at is null and delivered_job_id=(select id from public.jobs where reference='#9073-1')),1::bigint,'replacement has its own active rental linked to the completed swap');
-select lives_ok($select public.advance_job_as_dispatch((select id from public.jobs where reference='#9073-2'),'complete')$,'second swap completes');
+select lives_ok($$select public.advance_job_as_dispatch((select id from public.jobs where reference='#9073-2'),'complete')$$,'second swap completes');
 select is((select status::text from public.dumpsters where id='swaps-b'),'in_yard','second swap returns its outgoing container to the yard');
 select is((select status::text from public.dumpsters where id='swaps-c'),'out','second replacement is at the site');
 select is((select count(*) from public.container_placements where dumpster_id in ('swaps-a','swaps-b','swaps-c') and retrieved_at is null),1::bigint,'only one active rental remains in the swap chain');
