@@ -28,7 +28,7 @@ import {
 } from "@/lib/time-clock";
 import { attachAvatarUrls } from "@/lib/supabase/avatar-urls";
 import { mutationErrorMessage } from "@/lib/mutation-errors";
-import { loadedJobWindow } from "@/lib/job-dates";
+import { loadedJobWindow, loadOverdueUnfinishedJobs } from "@/lib/job-dates";
 import type {
   AccessRole,
   AbsenceEvent,
@@ -515,8 +515,9 @@ export function OperationsProvider({
             .select("*")
             .order("created_at", { ascending: false })
             .limit(50);
-          const [jr, detail, pr, er, noter, ar, tr] = await Promise.all([
+          const [jr, overdue, detail, pr, er, noter, ar, tr] = await Promise.all([
             jobsQuery,
+            loadOverdueUnfinishedJobs(db, jobWindow.start),
             jobDetailQuery,
             photosQuery,
             eventsQuery,
@@ -538,7 +539,8 @@ export function OperationsProvider({
               if (signed.data?.signedUrl) photo.url = signed.data.signedUrl;
             }),
           );
-          const rows = (jr.data ?? []) as JobRow[];
+          const currentRows = (jr.data ?? []) as JobRow[];
+          const rows = [...new Map([...currentRows, ...overdue].map(row => [row.id, row])).values()];
           const detailRow = detail.error ? null : (detail.data as JobRow | null);
           patch.jobDetailLoad = activeJobId ? {
             id: activeJobId,
@@ -562,7 +564,7 @@ export function OperationsProvider({
           );
           const names = new Map(users.map((user) => [user.id, user.fullName]));
           patch.jobs = jobs;
-          totals.jobs = jr.count ?? jobs.length;
+          totals.jobs = (jr.count ?? currentRows.length) + overdue.length;
           patch.activities = ((ar.data ?? []) as JobActivityRow[]).map(
             mapActivity,
           );
