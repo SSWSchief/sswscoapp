@@ -1,9 +1,10 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
   driverJobsForWindow,
   jobsForPacificDay,
   joinLocalDateTime,
   loadedJobWindow,
+  loadOverdueUnfinishedJobs,
   localDateTimeParts,
 } from "./job-dates";
 import type { Job } from "./types";
@@ -103,5 +104,37 @@ describe("job date and time controls", () => {
       new Date("2026-10-02T13:30").toISOString(),
     );
     expect(joinLocalDateTime(date, time)).toBe("2026-10-02T13:30");
+  });
+});
+
+describe("overdue unfinished jobs", () => {
+  it("loads unresolved jobs before the window without allowing archived or deleted records", async () => {
+    const firstPage = Array.from({ length: 500 }, (_, i) => ({ id: "old-" + i }));
+    const lastPage = [{ id: "older-arrived", status: "arrived" }];
+    const query = {
+      select: vi.fn().mockReturnThis(),
+      is: vi.fn().mockReturnThis(),
+      lt: vi.fn().mockReturnThis(),
+      in: vi.fn().mockReturnThis(),
+      order: vi.fn().mockReturnThis(),
+      range: vi.fn()
+        .mockResolvedValueOnce({ data: firstPage, error: null })
+        .mockResolvedValueOnce({ data: lastPage, error: null }),
+    };
+    const from = vi.fn().mockReturnValue(query);
+    const start = loadedJobWindow("2026-12-29T12:00:00-08:00").start;
+    const rows = await loadOverdueUnfinishedJobs(
+      { from } as unknown as Parameters<typeof loadOverdueUnfinishedJobs>[0],
+      start,
+    );
+    expect(from).toHaveBeenCalledWith("jobs");
+    expect(query.is).toHaveBeenCalledWith("deleted_at", null);
+    expect(query.is).toHaveBeenCalledWith("archived_at", null);
+    expect(query.lt).toHaveBeenCalledWith("scheduled_for", start);
+    expect(query.in).toHaveBeenCalledWith("status", ["pending", "en_route", "arrived"]);
+    expect(query.range).toHaveBeenNthCalledWith(1, 0, 499);
+    expect(query.range).toHaveBeenNthCalledWith(2, 500, 999);
+    expect(rows).toHaveLength(501);
+    expect(rows.at(-1)?.id).toBe("older-arrived");
   });
 });

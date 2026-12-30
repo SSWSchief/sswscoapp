@@ -406,7 +406,7 @@ function JobsPageContent() {
               <>
                 {filter !== "all" &&
                   `${jobStatusLabel[filter as JobStatus]} · `}
-                {showHistory ? "By completion date. Legacy jobs without a completion timestamp use the scheduled date." : includeLifetime && historyReady ? "Lifetime completed jobs plus the current dispatch window (last 30 days through next 90)." : "Current dispatch window: last 30 days through next 90. Choose Completed for lifetime history."}
+                {showHistory ? "By completion date. Legacy jobs without a completion timestamp use the scheduled date." : includeLifetime && historyReady ? "Lifetime completed jobs, overdue unfinished jobs, and the current dispatch window (last 30 days through next 90)." : "Current dispatch window: last 30 days through next 90, plus all overdue unfinished jobs. Choose Completed for lifetime history."}
               </>
             }
           />
