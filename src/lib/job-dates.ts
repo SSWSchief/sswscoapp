@@ -1,4 +1,6 @@
 import type { Job } from "./types";
+import type { createClient } from "./supabase/client";
+import type { JobRow } from "./supabase/database.types";
 import { pacificDate, pacificDayEnd, pacificDayStart } from "./time-clock";
 
 /** Days of finished work kept loaded — covers the Reports default lookback. */
@@ -9,8 +11,8 @@ const DAYS_AHEAD = 90;
 /**
  * The span of jobs the app keeps in memory.
  *
- * Every screen filters this one array client-side, so whatever it excludes is
- * invisible everywhere. It was previously the fifty oldest jobs ever scheduled
+ * The recent scheduling window is bounded; overdue unfinished jobs are also
+ * loaded separately so they remain visible until resolved. It was previously the fifty oldest jobs ever scheduled
  * — no date bound at all — which meant that once the company had run fifty
  * jobs, "today" fell outside the loaded set and the dashboard reported no work
  * while trucks were rolling. Anchoring the window to now instead of to the
@@ -26,6 +28,34 @@ export function loadedJobWindow(now: Date | string = new Date()) {
     start: pacificDayStart(pacificDate(new Date(at - DAYS_BEHIND * 86400000))),
     end: pacificDayEnd(pacificDate(new Date(at + DAYS_AHEAD * 86400000))),
   };
+}
+
+/**
+ * Unfinished work must never disappear just because the scheduled date ages
+ * out of the rolling dispatch window. Query it separately, so even a large
+ * overdue backlog cannot crowd today's jobs out of the recent-window cap.
+ */
+export async function loadOverdueUnfinishedJobs(
+  db: ReturnType<typeof createClient>,
+  windowStart: string,
+): Promise<JobRow[]> {
+  const rows: JobRow[] = [];
+  const pageSize = 500;
+  for (let offset = 0; ; offset += pageSize) {
+    const result = await db.from("jobs")
+      .select("*")
+      .is("deleted_at", null)
+      .is("archived_at", null)
+      .lt("scheduled_for", windowStart)
+      .in("status", ["pending", "en_route", "arrived"])
+      .order("scheduled_for")
+      .order("id")
+      .range(offset, offset + pageSize - 1);
+    if (result.error) throw result.error;
+    const page = result.data ?? [];
+    rows.push(...page);
+    if (page.length < pageSize) return rows;
+  }
 }
 
 export type DriverJobWindow = "today" | "upcoming";
