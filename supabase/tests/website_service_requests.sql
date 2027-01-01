@@ -45,11 +45,11 @@ select is((select count(*) from public.website_service_requests),3::bigint,'disp
 select lives_ok($$update public.website_service_requests set status='contacted' where id='10000000-0000-4000-8000-000000000001'$$,'dispatcher marks contacted');
 select is((select reviewed_by_id from public.website_service_requests where id='10000000-0000-4000-8000-000000000001'),'intake-disp','actor stamped');
 select is((select revision from public.website_service_requests where id='10000000-0000-4000-8000-000000000001'),1,'revision stamped');
-select throws_ok($update public.website_service_requests set status='closed' where id='10000000-0000-4000-8000-000000000001'$,'23514','Select a matching existing dispatch job','cannot close without job');
-select throws_ok($update public.website_service_requests set status='closed',linked_job_id='intake-other' where id='10000000-0000-4000-8000-000000000001'$,'23514','Select a matching existing dispatch job','wrong size rejected');
-select lives_ok($update public.website_service_requests set status='closed',linked_job_id='intake-job' where id='10000000-0000-4000-8000-000000000001'$,'dispatcher links matching job');
+select throws_ok($$update public.website_service_requests set status='closed' where id='10000000-0000-4000-8000-000000000001'$$,'23514','Select a matching existing dispatch job','cannot close without job');
+select throws_ok($$update public.website_service_requests set status='closed',linked_job_id='intake-other' where id='10000000-0000-4000-8000-000000000001'$$,'23514','Select a matching existing dispatch job','wrong size rejected');
+select lives_ok($$update public.website_service_requests set status='closed',linked_job_id='intake-job' where id='10000000-0000-4000-8000-000000000001'$$,'dispatcher links matching job');
 select is((select linked_job_reference from public.website_service_requests where id='10000000-0000-4000-8000-000000000001'),'#9181','actual reference stamped');
-select throws_ok($update public.website_service_requests set status='closed',linked_job_id='intake-job' where id='10000000-0000-4000-8000-000000000004'$,'23505',null,'same job cannot be linked twice');
+select throws_ok($$update public.website_service_requests set status='closed',linked_job_id='intake-job' where id='10000000-0000-4000-8000-000000000004'$$,'23505',null,'same job cannot be linked twice');
 select ok(not has_column_privilege('authenticated','public.website_service_requests','linked_job_reference','UPDATE'),'cannot fabricate job reference');
 reset role;
 select ok((select count(*) from public.jobs where customer_id='intake-customer')=2 and (select count(*) from public.invoices)= (select invoices from before_counts),'link does not create jobs or invoices');
