@@ -34,3 +34,10 @@ describe("notificationTag", () => {
     expect(notificationTag("n-2", null)).toBe("notification-n-2");
   });
 });
+
+it("deep links website alert to the exact request, not a job",()=>{
+ const id="10000000-0000-4000-8000-000000000001";
+ expect(notificationLink("admin",null,"website-request:"+id+":staff")).toBe("/dispatcher/dumpsters#website-request-"+id);
+ expect(notificationLink("driver",null,"website-request:"+id+":staff")).toBe("/driver/jobs");
+ expect(notificationLink("dispatcher",null,"website-request:bad:staff")).toBe("/dispatcher/dashboard");
+});

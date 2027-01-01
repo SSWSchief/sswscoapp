@@ -42,6 +42,10 @@ function fakeAdmin(state: {
           chain.rows = chain.rows.filter((row) => values.includes(row[column]));
           return chain;
         },
+        like(column: string, value: string) {
+          chain.rows=chain.rows.filter(row=>String(row[column]).startsWith(value.slice(0,-1)));
+          return chain;
+        },
         order() {
           return chain;
         },
@@ -199,4 +203,15 @@ describe("deliverPendingNotifications", () => {
     await deliverPendingNotifications(client);
     expect(sent.mock.calls[0][1].data.url).toBe("/dispatcher/jobs/job-1");
   });
+});
+
+it("claims only the accepted website request and pushes its exact deep link",async()=>{
+ const id="10000000-0000-4000-8000-000000000001";
+ const shared=state(); shared.users[0].access_role="dispatcher";
+ shared.notifications.push(notification({id:"website-request:"+id+":driver-1",related_job_id:null,title:"New website rental request",body:"20 Yard · Las Vegas · Awaiting dispatch review"}));
+ const {client}=fakeAdmin(shared);
+ expect(await deliverPendingNotifications(client,id)).toMatchObject({claimed:1,sent:1});
+ expect(shared.notifications[0].pushed_at).toBeNull();
+ expect(sent.mock.calls[0][1].data.url).toBe("/dispatcher/dumpsters#website-request-"+id);
+ expect(await deliverPendingNotifications(client,id)).toMatchObject({claimed:0,sent:0});
 });

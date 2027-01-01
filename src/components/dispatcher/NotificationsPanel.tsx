@@ -1,5 +1,7 @@
 "use client";
 
+import Link from "next/link";
+import { websiteRequestId, websiteRequestLink } from "@/lib/push/notification-link";
 import { Icon } from "@/components/ui/Icon";
 import { RelativeTime } from "@/components/ui/RelativeTime";
 import { useOperations } from "@/components/system/OperationsProvider";
@@ -65,6 +67,7 @@ export function NotificationsPanel({
                     {m.title}
                   </p>
                   <p className="text-sm text-brand-steel">{m.body}</p>
+                  {websiteRequestId(m.id) && <Link className="mt-2 inline-block text-sm font-semibold text-brand-blue underline" href={websiteRequestLink(websiteRequestId(m.id) ?? undefined)} onClick={onClose}>Review website request</Link>}
                   <p className="text-xs text-brand-silver mt-1">
                     <RelativeTime iso={m.createdAt} />
                   </p>

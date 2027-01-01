@@ -1,3 +1,5 @@
+import { after } from "next/server";
+import { deliverPendingNotifications } from "@/lib/push/deliver";
 import { timingSafeEqual } from "node:crypto";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { normalizeWebsiteRequest } from "@/lib/website-intake";
@@ -37,10 +39,15 @@ export async function POST(request:Request) {
     try{raw=JSON.parse(body)}catch{return response({error:"Invalid request."},400)}
     const input=normalizeWebsiteRequest(raw,pacificDate(new Date()));
     if (!input) return response({error:"Check the contact information, service area, date and request details."},400);
-    const {data,error}=await createAdminClient().rpc("website_submit_request",{request_id:input.id,request_payload:input.payload});
+    const admin=createAdminClient();
+    const {data,error}=await admin.rpc("website_submit_request",{request_id:input.id,request_payload:input.payload});
     if (error) return off();
     switch(data){
-      case "accepted":return response({status:"pending",reference:input.id},202);
+      case "accepted":
+        // The transaction is committed; push is best-effort and must never undo acceptance.
+        // The existing claim mechanism also prevents duplicate pushes on retries.
+        after(async()=>{try{await deliverPendingNotifications(admin,input.id);}catch{console.warn("Website request push delivery unavailable");}});
+        return response({status:"pending",reference:input.id},202);
       case "unavailable":return response({error:"Online requests are unavailable for this service or date. Please contact dispatch."},409);
       case "conflict":return response({error:"This request identifier has already been used."},409);
       case "rate_limited":return response({error:"Too many requests. Please contact dispatch."},429);

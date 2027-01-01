@@ -52,7 +52,7 @@ describe("route domain selection", () => {
     ["/dispatcher/trucks", ["notifications", "fleet", "jobs", "people"]],
     // Customers ride along so the On Site panel can name who each open
     // rental is standing with.
-    ["/dispatcher/dumpsters", ["notifications", "fleet", "customers"]],
+    ["/dispatcher/dumpsters", ["notifications", "fleet", "customers", "jobs"]],
     ["/dispatcher/map", ["notifications", "jobs", "customers", "fleet"]],
     ["/dispatcher/time-clock", ["notifications", "time", "people"]],
     ["/dispatcher/absence-calendar", ["notifications", "time", "people"]],
