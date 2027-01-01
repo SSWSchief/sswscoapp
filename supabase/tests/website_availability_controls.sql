@@ -23,7 +23,8 @@ select is((select updated_by_id from public.website_availability_settings),'webs
 select throws_ok($$update public.website_availability_settings set reserve_40=-1 where id$$,'23514',null,'reject negative reserve');
 select pg_temp.as_user('50000000-0000-0000-0000-000000000072');
 select is((select count(*) from public.website_availability_settings),0::bigint,'driver cannot read settings');
-select is((with changed as (update public.website_availability_settings set requests_paused=false returning id) select count(*) from changed),0::bigint,'driver cannot alter policy');
+with changed as (update public.website_availability_settings set requests_paused=false returning id)
+select is((select count(*) from changed),0::bigint,'driver cannot alter policy');
 reset role;
 select ok((select requests_paused from public.website_availability_settings),'unauthorized update did not reopen requests');
 select * from finish();

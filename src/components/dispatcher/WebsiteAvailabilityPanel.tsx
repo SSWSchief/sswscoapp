@@ -142,7 +142,7 @@ export function WebsiteAvailabilityPanel() {
                   }} />
                 </FormField>
                 <p className="text-sm">Scheduled stops: {snapshot.scheduledStops} · Remaining daily capacity: {preview.remainingStops}</p>
-                <p className="text-xs text-brand-steel">Counts are conservative, use today's inventory and do not guarantee a future delivery. Sizes share daily capacity. Confirm driver and truck before scheduling.</p>
+                <p className="text-xs text-brand-steel">Counts are conservative, use today&apos;s inventory and do not guarantee a future delivery. Sizes share daily capacity. Confirm driver and truck before scheduling.</p>
               </div>
               <Button type="button" disabled={!dirty || saving} onClick={() => void save()}>{saving ? "Saving…" : "Save availability settings"}</Button>
             </fieldset>
