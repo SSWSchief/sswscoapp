@@ -742,6 +742,7 @@ export interface Database {
       company_settings: Table<CompanySettingsRow>;
       website_availability_settings: Table<WebsiteAvailabilitySettingsRow>;
       website_service_requests: Table<WebsiteServiceRequestRow>;
+      website_quote_requests: Table<{id:string;payload:Json;status:string;revision:number;created_at:string;reviewed_at:string|null;reviewed_by_id:string|null}>;
       website_request_events: Table<WebsiteRequestEventRow>;
       export_audit: Table<Record<string, unknown>>;
       import_runs: Table<Record<string, unknown>>;
@@ -773,6 +774,7 @@ export interface Database {
     Functions: {
       website_public_availability: { Args: { request_day: string }; Returns: Json };
       website_submit_request: { Args: { request_id: string; request_payload: Json }; Returns: string };
+      website_submit_quote: { Args: {request_id:string;request_payload:Json}; Returns:string };
       admin_mfa_verified: {
         Args: Record<PropertyKey, never>;
         Returns: boolean;

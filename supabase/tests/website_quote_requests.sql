@@ -1,0 +1,10 @@
+begin;
+select plan(6);
+select has_table('public','website_quote_requests','separate quote queue exists');
+select ok(not has_table_privilege('anon','public.website_quote_requests','SELECT'),'anonymous cannot read quotes');
+select ok(not has_table_privilege('authenticated','public.website_quote_requests','INSERT'),'browser cannot insert');
+select is(public.website_submit_quote('43f387e3-b254-4cff-80d2-cf3208309270','{"name":"Fixture","phone":"+17025550100","formType":"commercial"}'::jsonb),'accepted','quote accepted');
+select is(public.website_submit_quote('43f387e3-b254-4cff-80d2-cf3208309270','{"name":"Fixture","phone":"+17025550100","formType":"commercial"}'::jsonb),'duplicate','same ID is idempotent');
+select is((select count(*)::integer from public.website_quote_requests where id='43f387e3-b254-4cff-80d2-cf3208309270'),1,'one durable quote');
+select * from finish();
+rollback;

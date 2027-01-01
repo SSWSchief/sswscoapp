@@ -1,4 +1,5 @@
 "use client";
+import { WebsiteQuotesPanel } from "@/components/dispatcher/WebsiteQuotesPanel";
 
 import Link from "next/link";
 import { JobPaymentProgress } from "@/components/dispatcher/JobPaymentProgress";
@@ -110,6 +111,7 @@ export default function Page() {
           </p>
         </Card>
 
+        <WebsiteQuotesPanel />
         <JobPaymentProgress />
         <div className="portal-metric-grid">
           {metrics.map((metric) => (

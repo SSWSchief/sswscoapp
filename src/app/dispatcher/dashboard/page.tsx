@@ -1,4 +1,5 @@
 "use client";
+import { WebsiteQuotesPanel } from "@/components/dispatcher/WebsiteQuotesPanel";
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
@@ -108,6 +109,7 @@ export default function DashboardPage() {
             <Button onClick={() => setCreateOpen(true)}><Icon name="plus" width={18} height={18} />New Job</Button>
           </div>
         </section>
+        <WebsiteQuotesPanel />
         <JobPaymentProgress />
         <div className="ow-summary-grid">
           <Link href="/dispatcher/jobs?status=complete"><StatCard label="Completed Lifetime (Operations)" value={completed?.length ?? "—"} tone="green" sublabel={historyError ? "Open history to retry" : "All recorded completions"} /></Link>
