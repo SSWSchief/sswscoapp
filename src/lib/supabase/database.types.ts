@@ -688,6 +688,8 @@ export interface WebsiteServiceRequestRow extends Record<string, unknown> {
   created_at: string;
   reviewed_at: string | null;
   reviewed_by_id: string | null;
+  linked_job_id: string | null;
+  linked_job_reference: string | null;
 }
 
 export interface Database {

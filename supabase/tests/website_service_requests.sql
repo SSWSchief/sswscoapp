@@ -1,5 +1,5 @@
 begin;
-select plan(18);
+select plan(25);
 create function pg_temp.as_user(auth_id text) returns void language sql as $$
   select set_config('request.jwt.claims',json_build_object('sub',auth_id,'role','authenticated','aal','aal1')::text,true);
 $$;
@@ -32,14 +32,26 @@ select is(public.website_submit_request('10000000-0000-4000-8000-000000000003',p
 reset role;
 select is((select count(*) from public.website_service_requests),2::bigint,'only two pending requests');
 select ok((select (select count(*) from public.jobs)=jobs and (select count(*) from public.invoices)=invoices and (select count(*) from public.customers)=customers from before_counts),'no operational records created');
+insert into public.customers(id,name) values ('intake-customer','Intake Fixture');
+insert into public.jobs(id,reference,customer_id,address,service_type,dumpster_size,scheduled_for)
+values ('intake-job','#9181','intake-customer','1 Test Way','Delivery','20 Yard',now()),
+       ('intake-other','#9182','intake-customer','1 Test Way','Delivery','40 Yard',now());
+insert into public.website_service_requests(id,payload) values ('10000000-0000-4000-8000-000000000004',pg_temp.payload('delivery','20 Yard'));
 set local role authenticated;
 select pg_temp.as_user('50000000-0000-0000-0000-000000000082');
 select is((select count(*) from public.website_service_requests),0::bigint,'driver cannot see PII');
 select pg_temp.as_user('50000000-0000-0000-0000-000000000081');
-select is((select count(*) from public.website_service_requests),2::bigint,'dispatcher sees queue');
+select is((select count(*) from public.website_service_requests),3::bigint,'dispatcher sees queue');
 select lives_ok($$update public.website_service_requests set status='contacted' where id='10000000-0000-4000-8000-000000000001'$$,'dispatcher marks contacted');
 select is((select reviewed_by_id from public.website_service_requests where id='10000000-0000-4000-8000-000000000001'),'intake-disp','actor stamped');
 select is((select revision from public.website_service_requests where id='10000000-0000-4000-8000-000000000001'),1,'revision stamped');
+select throws_ok($update public.website_service_requests set status='closed' where id='10000000-0000-4000-8000-000000000001'$,'23514','Select a matching existing dispatch job','cannot close without job');
+select throws_ok($update public.website_service_requests set status='closed',linked_job_id='intake-other' where id='10000000-0000-4000-8000-000000000001'$,'23514','Select a matching existing dispatch job','wrong size rejected');
+select lives_ok($update public.website_service_requests set status='closed',linked_job_id='intake-job' where id='10000000-0000-4000-8000-000000000001'$,'dispatcher links matching job');
+select is((select linked_job_reference from public.website_service_requests where id='10000000-0000-4000-8000-000000000001'),'#9181','actual reference stamped');
+select throws_ok($update public.website_service_requests set status='closed',linked_job_id='intake-job' where id='10000000-0000-4000-8000-000000000004'$,'23505',null,'same job cannot be linked twice');
+select ok(not has_column_privilege('authenticated','public.website_service_requests','linked_job_reference','UPDATE'),'cannot fabricate job reference');
 reset role;
+select ok((select count(*) from public.jobs where customer_id='intake-customer')=2 and (select count(*) from public.invoices)= (select invoices from before_counts),'link does not create jobs or invoices');
 select * from finish();
 rollback;

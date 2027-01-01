@@ -1,11 +1,15 @@
 "use client";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/Button";
+import { useOperations } from "@/components/system/OperationsProvider";
+import { Select } from "@/components/ui/Field";
 import { Card } from "@/components/ui/Card";
 import type { WebsiteRequestPayload } from "@/lib/website-intake";
 
 type Item={id:string;payload:WebsiteRequestPayload;status:string;revision:number;created_at:string};
 export function WebsiteRequestsPanel(){
+  const {jobs,customers}=useOperations();
+  const [selected,setSelected]=useState<Record<string,string>>({});
   const [items,setItems]=useState<Item[]>([]);
   const [total,setTotal]=useState(0);
   const [state,setState]=useState<"loading"|"ready"|"error">("loading");
@@ -30,9 +34,9 @@ export function WebsiteRequestsPanel(){
     setBusy(item.id);setMessage("");
     try{
       const response=await fetch("/api/website-requests",{method:"PATCH",headers:{"Content-Type":"application/json"},
-        body:JSON.stringify({id:item.id,revision:item.revision,status})});
+        body:JSON.stringify({id:item.id,revision:item.revision,status,...(status==="closed"?{jobId:selected[item.id]}:{})})});
       if(!response.ok)throw Error();
-      setMessage("Request status saved. No job or invoice was created.");
+      setMessage(status==="closed"?"Request linked to existing dispatch job. No additional job or invoice was created.":"Request status saved. No job or invoice was created.");
       setRefresh(n=>n+1);
     }catch{setMessage("Unable to save. Refresh before attempting again.");}
     finally{setBusy(null);}
@@ -54,9 +58,18 @@ export function WebsiteRequestsPanel(){
         {item.payload.jobReference&&<p>Unverified job reference: {item.payload.jobReference}</p>}
         {item.payload.details&&<p className="whitespace-pre-wrap break-words">{item.payload.details}</p>}
         <p className="text-xs text-brand-steel">Request: {item.id} · {item.status}</p>
+        <label className="block text-sm font-medium">Verified dispatch job (schedule through Jobs first)
+          <Select value={selected[item.id]??""} disabled={!!busy} onChange={e=>setSelected(prev=>({...prev,[item.id]:e.target.value}))}>
+            <option value="">Select matching job</option>
+            {jobs.filter(j=>!j.archivedAt&&!["cancelled","canceled"].includes(j.status)
+              && j.serviceType===({delivery:"Delivery",swap:"Swap / Exchange",pickup:"Pick-Up"}[item.payload.kind])
+              && (item.payload.kind!=="delivery"||j.dumpsterSize===item.payload.size)
+              && (item.payload.kind!=="swap"||!!j.swapRootJobId)).map(j=><option key={j.id} value={j.id}>{j.reference} · {customers.find(c=>c.id===j.customerId)?.name??"Customer"} · {j.address}</option>)}
+          </Select>
+        </label>
         <div className="flex flex-wrap gap-2">
           {item.status==="pending"&&<Button type="button" variant="secondary" disabled={!!busy} onClick={()=>void update(item,"contacted")}>Contacted</Button>}
-          <Button type="button" variant="secondary" disabled={!!busy} onClick={()=>void update(item,"closed")}>Close reviewed request</Button>
+          <Button type="button" variant="secondary" disabled={!!busy||!selected[item.id]} onClick={()=>void update(item,"closed")}>Link scheduled job</Button>
           <Button type="button" variant="secondary" disabled={!!busy} onClick={()=>void update(item,"declined")}>Decline</Button>
         </div>
       </article>)}

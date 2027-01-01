@@ -25,8 +25,10 @@ export async function PATCH(request:Request){
   const v=input as Record<string,unknown>;
   if(!validRequestId(v.id)||typeof v.revision!=="number"||!Number.isInteger(v.revision)||v.revision<0||
       typeof v.status!=="string"||!["contacted","closed","declined"].includes(v.status))return reply({error:"Invalid request"},400);
-  const {data,error}=await db.from("website_service_requests").update({status:v.status})
-    .eq("id",v.id).eq("revision",v.revision).select("id,status,revision").maybeSingle();
+  if(v.status==="closed"&&(typeof v.jobId!=="string"||v.jobId.length<1||v.jobId.length>120))return reply({error:"Choose the matching dispatch job"},400);
+  if(v.status!=="closed"&&v.jobId!==undefined)return reply({error:"Only scheduled requests can be linked"},400);
+  const {data,error}=await db.from("website_service_requests").update({status:v.status,linked_job_id:v.status==="closed"?v.jobId as string:null})
+    .eq("id",v.id).eq("revision",v.revision).select("id,status,revision,linked_job_reference").maybeSingle();
   if(error||!data)return reply({error:"Request changed or cannot be updated. Refresh the queue."},409);
   return reply({request:data});
 }

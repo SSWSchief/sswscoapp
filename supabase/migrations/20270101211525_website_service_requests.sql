@@ -16,13 +16,16 @@ create table public.website_service_requests (
   revision integer not null default 0 check(revision >= 0),
   created_at timestamptz not null default now(),
   reviewed_at timestamptz,
-  reviewed_by_id text
+  reviewed_by_id text,
+  linked_job_id text unique,
+  linked_job_reference text,
+  check ((status='closed') = (linked_job_id is not null and linked_job_reference is not null))
 );
 create index website_requests_queue_idx on public.website_service_requests(status, created_at desc);
 create index website_requests_contact_idx on public.website_service_requests((payload->>'phone'), created_at desc);
 alter table public.website_service_requests enable row level security;
 revoke all on public.website_service_requests from public, anon, authenticated;
-grant select, update(status) on public.website_service_requests to authenticated;
+grant select, update(status, linked_job_id) on public.website_service_requests to authenticated;
 grant select, insert on public.website_service_requests to service_role;
 create policy website_requests_dispatch_read on public.website_service_requests for select to authenticated
   using (auth.uid() is not null and public.has_permission('jobs') is true and public.has_permission('dumpsters') is true);
@@ -35,6 +38,19 @@ begin
   if not ((old.status='pending' and new.status in ('contacted','closed','declined'))
     or (old.status='contacted' and new.status in ('closed','declined'))) then
     raise exception using errcode='23514', message='Invalid request transition';
+  end if;
+  -- Dispatch chooses an actual normal job after verifying contact and address.
+  -- This changes only the intake record, never a job, invoice or payment.
+  if new.status='closed' then
+    select j.reference into new.linked_job_reference from public.jobs j
+      where j.id=new.linked_job_id and j.deleted_at is null and j.archived_at is null
+      and j.status::text not in ('cancelled','canceled')
+      and j.service_type::text=case new.payload->>'kind' when 'delivery' then 'Delivery' when 'swap' then 'Swap / Exchange' when 'pickup' then 'Pick-Up' end
+      and (new.payload->>'kind'<>'delivery' or j.dumpster_size::text=new.payload->>'size')
+      and (new.payload->>'kind'<>'swap' or j.swap_root_job_id is not null);
+    if not found then raise exception using errcode='23514',message='Select a matching existing dispatch job'; end if;
+  elsif new.linked_job_id is not null then
+    raise exception using errcode='23514',message='Only scheduled requests may be linked';
   end if;
   new.revision := old.revision + 1;
   new.reviewed_at := clock_timestamp();
