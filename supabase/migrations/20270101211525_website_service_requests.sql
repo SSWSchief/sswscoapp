@@ -46,6 +46,10 @@ revoke all on function public.stamp_website_request_review() from public, anon, 
 create trigger website_request_review before update on public.website_service_requests
   for each row execute function public.stamp_website_request_review();
 
+-- Explicit server-read privilege and a constrained column grant for the singleton row lock.
+grant select on public.website_availability_settings to service_role;
+grant update(id) on public.website_availability_settings to service_role;
+
 -- Only the Overwatch server may ask for these sanitized availability booleans.
 -- Reserve excludes all outstanding delivery/swap jobs and open placement IDs;
 -- outstanding web requests are also held conservatively until closed or declined.

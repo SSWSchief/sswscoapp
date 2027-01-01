@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const {rpc}=vi.hoisted(()=>({rpc:vi.fn()}));
 vi.mock("@/lib/supabase/admin",()=>({createAdminClient:()=>({rpc})}));
 const {GET,POST}=await import("./route");
@@ -8,6 +8,7 @@ const payload={id:"43f387e3-b254-4cff-80d2-cf3208309270",kind:"delivery",name:"F
 function post(body:unknown,auth=token){return POST(new Request("https://example.test/api/public-website-requests",{method:"POST",headers:{Authorization:"Bearer "+auth,"Content-Type":"application/json"},body:JSON.stringify(body)}))}
 function get(auth=token){return GET(new Request("https://example.test/api/public-website-requests?date="+date,{headers:{Authorization:"Bearer "+auth}}))}
 beforeEach(()=>{vi.stubEnv("WEBSITE_INTAKE_TOKEN",token);vi.stubEnv("WEBSITE_INTAKE_ENABLED","true");vi.useFakeTimers();vi.setSystemTime(new Date("2027-01-01T20:00:00Z"));rpc.mockReset();});
+afterEach(()=>{vi.useRealTimers();vi.unstubAllEnvs();});
 describe("public website intake",()=>{
  it("fails closed when disabled or credential is wrong",async()=>{
   vi.stubEnv("WEBSITE_INTAKE_ENABLED","false");expect((await post(payload)).status).toBe(503);

@@ -72,7 +72,7 @@ export function WebsiteAvailabilityPanel() {
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
             <h2 className="font-semibold text-brand-charcoal">Website availability controls</h2>
-            <p className="text-sm text-brand-steel">Customer bookings are not connected yet. Settings apply to future website requests only.</p>
+            <p className="text-sm text-brand-steel">Booking confirmation stays with dispatch. When enabled, website requests use the saved controls below.</p>
           </div>
           <Button type="button" variant="secondary" disabled={saving} onClick={() => {
             setSnapshot(null); setDraft(null); setFailed(false); setMessage(""); setRefresh(n => n + 1);
@@ -102,7 +102,7 @@ export function WebsiteAvailabilityPanel() {
                       <FormField label="Containers reserved for swaps" hint="Held back from online rentals only; normal dispatch is unchanged.">
                         <Input type="number" min={0} max={1000} value={draft[key]} onChange={e => number(key,e.target.value,1000)} />
                       </FormField>
-                      <p className="text-xl font-semibold">{result?.candidates ?? 0} potential rental candidates</p>
+                      <p className="text-xl font-semibold">{result?.candidates ?? 0} potential rental candidates before pending website requests</p>
                       {result?.reason && <p className="text-sm text-brand-steel">{result.reason}</p>}
                       {draft[key] > i.candidates && <p className="text-sm text-brand-steel">Reserve exceeds current free inventory; none will be offered.</p>}
                     </div>
