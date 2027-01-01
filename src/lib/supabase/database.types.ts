@@ -665,6 +665,21 @@ export interface VehicleInspectionPhotoRow extends Record<string, unknown> {
   created_at: string;
 }
 
+export interface WebsiteAvailabilitySettingsRow extends Record<string, unknown> {
+  id: boolean;
+  requests_paused: boolean;
+  allow_20: boolean;
+  allow_40: boolean;
+  reserve_20: number;
+  reserve_40: number;
+  daily_capacity: number;
+  lead_days: number;
+  blocked_dates: string[];
+  revision: number;
+  updated_at: string;
+  updated_by_id: string | null;
+}
+
 export interface Database {
   public: {
     Tables: {
@@ -704,6 +719,7 @@ export interface Database {
       sop_documents: Table<SopDocumentRow>;
       sop_acknowledgements: Table<SopAcknowledgementRow>;
       company_settings: Table<CompanySettingsRow>;
+      website_availability_settings: Table<WebsiteAvailabilitySettingsRow>;
       export_audit: Table<Record<string, unknown>>;
       import_runs: Table<Record<string, unknown>>;
       unassigned_job_alerts: Table<
