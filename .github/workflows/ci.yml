@@ -56,6 +56,17 @@ jobs:
       - uses: actions/checkout@v6
       - uses: supabase/setup-cli@v1
         with: { version: 2.111.0 }
+      # Generate the draft migration in the disposable CI checkout, not production.
+      - name: Materialize and retain candidate migration
+        shell: bash
+        run: |
+          set -euo pipefail
+          supabase migration new website_availability_controls
+          file="$(find supabase/migrations -name '*_website_availability_controls.sql' -print)"
+          test -n "$file"
+          cp supabase/migration-drafts/website_availability_controls.sql "$file"
+          mkdir -p migration-evidence
+          cp "$file" migration-evidence/
       - run: supabase start -x studio,imgproxy,edge-runtime,logflare,vector,supavisor
       # Every step here pipes to tee so the evidence artifact is written even
       # on failure. Without pipefail the exit status is tee's, which is always

@@ -22,3 +22,53 @@ export function estimateWebsiteInventory(containers: Container[], jobs: Commitme
       unallocatedDemand: extraDemand, candidates: Math.max(0, free.length - extraDemand) };
   });
 }
+
+export type WebsitePolicy = {
+  requests_paused: boolean; allow_20: boolean; allow_40: boolean;
+  reserve_20: number; reserve_40: number; daily_capacity: number; lead_days: number;
+  blocked_dates: string[];
+};
+export type SavedWebsitePolicy = WebsitePolicy & { revision: number; updated_at: string; updated_by_id: string | null };
+export const defaultWebsitePolicy: WebsitePolicy = {
+  requests_paused: true, allow_20: true, allow_40: true, reserve_20: 0, reserve_40: 0,
+  daily_capacity: 0, lead_days: 1, blocked_dates: [],
+};
+export function validDate(value: unknown): value is string {
+  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value) || value.startsWith("0000")) return false;
+  const date = new Date(value + "T00:00:00Z");
+  return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
+}
+export function shiftCalendarDate(day: string, days: number) {
+  const date = new Date(day + "T00:00:00Z");
+  date.setUTCDate(date.getUTCDate() + days);
+  return date.toISOString().slice(0, 10);
+}
+export function validateWebsitePolicy(value: unknown): { revision: number; policy: WebsitePolicy } | null {
+  if (!value || typeof value !== "object") return null;
+  const v = value as Record<string, unknown>;
+  const integer = (key: string, cap: number) => typeof v[key] === "number" && Number.isInteger(v[key]) && (v[key] as number) >= 0 && (v[key] as number) <= cap;
+  if (!["requests_paused","allow_20","allow_40"].every(k => typeof v[k] === "boolean") ||
+      !integer("reserve_20",1000) || !integer("reserve_40",1000) || !integer("daily_capacity",100) ||
+      !integer("lead_days",90) || !integer("revision",2147483646) ||
+      !Array.isArray(v.blocked_dates) || v.blocked_dates.length > 366 || !v.blocked_dates.every(validDate)) return null;
+  return { revision: v.revision as number, policy: {
+    requests_paused: v.requests_paused as boolean, allow_20: v.allow_20 as boolean, allow_40: v.allow_40 as boolean,
+    reserve_20: v.reserve_20 as number, reserve_40: v.reserve_40 as number,
+    daily_capacity: v.daily_capacity as number, lead_days: v.lead_days as number,
+    blocked_dates: [...new Set(v.blocked_dates as string[])].sort(),
+  }};
+}
+export function previewWebsitePolicy(policy: WebsitePolicy, today: string, date: string, scheduledStops: number, inventory: ReturnType<typeof estimateWebsiteInventory>) {
+  const reason = policy.requests_paused ? "Online requests paused"
+    : date < shiftCalendarDate(today, policy.lead_days) ? "Inside required lead time"
+    : policy.blocked_dates.includes(date) ? "Date blocked by dispatch"
+    : scheduledStops >= policy.daily_capacity ? "Daily capacity reached" : null;
+  const remainingStops = Math.max(0, policy.daily_capacity - scheduledStops);
+  return { reason, remainingStops, inventory: inventory.map(i => {
+    const is20 = i.size === "20 Yard";
+    const enabled = is20 ? policy.allow_20 : policy.allow_40;
+    const remaining = Math.max(0, i.candidates - (is20 ? policy.reserve_20 : policy.reserve_40));
+    return { size: i.size, candidates: reason || !enabled ? 0 : Math.min(remaining, remainingStops),
+      reason: reason ?? (!enabled ? "Size paused by dispatch" : remaining === 0 ? "No unreserved containers" : null) };
+  }) };
+}
