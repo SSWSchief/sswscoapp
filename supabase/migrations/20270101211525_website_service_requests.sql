@@ -49,6 +49,10 @@ create trigger website_request_review before update on public.website_service_re
 -- Explicit server-read privilege and a constrained column grant for the singleton row lock.
 grant select on public.website_availability_settings to service_role;
 grant update(id) on public.website_availability_settings to service_role;
+-- Availability requires only these existing operational columns, not write access.
+grant select(assigned_dumpster_id, dumpster_size, service_type, deleted_at, archived_at, status, scheduled_for) on public.jobs to service_role;
+grant select(id, size, deleted_at, status) on public.dumpsters to service_role;
+grant select(dumpster_id, retrieved_at) on public.container_placements to service_role;
 
 -- Only the Overwatch server may ask for these sanitized availability booleans.
 -- Reserve excludes all outstanding delivery/swap jobs and open placement IDs;
