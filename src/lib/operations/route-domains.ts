@@ -63,7 +63,7 @@ export function coreDomainsForPath(pathname: string): Set<CoreDomain> {
   )
     domains.add("fleet");
   // The on-site panel names the customer a container is standing with.
-  if (pathname.startsWith("/dispatcher/dumpsters")) domains.add("customers");
+  if (pathname.startsWith("/dispatcher/dumpsters")) { domains.add("customers"); domains.add("jobs"); }
   if (pathname.startsWith("/driver/profile")) domains.add("fleet");
   if (pathname.startsWith("/dispatcher/map")) {
     domains.add("jobs");

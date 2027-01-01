@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Sidebar } from "./Sidebar";
 import { CommandPalette } from "./CommandPalette";
+import { WebsiteRequestAlertBar } from "./WebsiteRequestAlertBar";
 import { NotificationsPanel } from "./NotificationsPanel";
 import { DispatcherUIContext } from "./shell-context";
 import { staffNavSections } from "@/components/navigation/routes";
@@ -81,6 +82,7 @@ export function DispatcherShell({ children }: { children: React.ReactNode }) {
         <Sidebar />
         <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
           <EnableAlertsBanner />
+          {currentUser && permissions?.jobs && permissions.dumpsters && currentUser.accessRole !== "driver" && <WebsiteRequestAlertBar key={currentUser.id} userId={currentUser.id} notificationIds={notificationsFor(currentUser.id).map(n=>n.id)} showWhenEmpty={pathname==="/dispatcher/dashboard"||pathname==="/management"}/>}
           <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
             {children}
           </div>

@@ -49,15 +49,17 @@ interface SubscriptionRow {
  */
 export async function deliverPendingNotifications(
   admin: SupabaseClient<Database>,
+  websiteRequestId?: string,
 ): Promise<DeliveryResult> {
   const now = Date.now();
-  const pending = await admin
+  const query = admin
     .from("notifications")
     .select("id")
     .is("pushed_at", null)
     .gte("created_at", new Date(now - 24 * 60 * 60 * 1000).toISOString())
-    .order("created_at")
-    .limit(BATCH_LIMIT);
+    .order("created_at");
+  // Public intake only wakes its own notifications, never the unrelated staff backlog.
+  const pending = await (websiteRequestId ? query.like("id", `website-request:${websiteRequestId}:%`) : query).limit(BATCH_LIMIT);
   if (pending.error) throw pending.error;
   const pendingIds = (pending.data ?? []).map((row) => row.id as string);
   if (pendingIds.length === 0)
@@ -130,7 +132,7 @@ export async function deliverPendingNotifications(
         body: truncate(row.body, 160),
         icon: "/icons/icon-192.png",
         tag: notificationTag(row.id, row.related_job_id),
-        data: { url: notificationLink(role, row.related_job_id) },
+        data: { url: notificationLink(role, row.related_job_id, row.id) },
       },
     );
     result.sent += sent.sent;

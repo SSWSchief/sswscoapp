@@ -692,6 +692,15 @@ export interface WebsiteServiceRequestRow extends Record<string, unknown> {
   linked_job_reference: string | null;
 }
 
+interface WebsiteRequestEventRow extends Record<string, unknown> {
+  request_id: string;
+  revision: number;
+  status: string;
+  occurred_at: string;
+  actor_id: string | null;
+  actor_name: string | null;
+  linked_job_reference: string | null;
+}
 export interface Database {
   public: {
     Tables: {
@@ -733,6 +742,7 @@ export interface Database {
       company_settings: Table<CompanySettingsRow>;
       website_availability_settings: Table<WebsiteAvailabilitySettingsRow>;
       website_service_requests: Table<WebsiteServiceRequestRow>;
+      website_request_events: Table<WebsiteRequestEventRow>;
       export_audit: Table<Record<string, unknown>>;
       import_runs: Table<Record<string, unknown>>;
       unassigned_job_alerts: Table<
