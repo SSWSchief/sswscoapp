@@ -9,6 +9,7 @@ import { Icon } from "@/components/ui/Icon";
 import { DumpsterStatusBadge } from "@/components/ui/StatusBadge";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/ui/Table";
 import { useOperations } from "@/components/system/OperationsProvider";
+import { WebsiteRequestsPanel } from "@/components/dispatcher/WebsiteRequestsPanel";
 import { WebsiteAvailabilityPanel } from "@/components/dispatcher/WebsiteAvailabilityPanel";
 import { OnSitePanel } from "@/components/dispatcher/OnSitePanel";
 import type { Dumpster } from "@/lib/types";
@@ -40,6 +41,7 @@ export default function DumpstersPage() {
       <div className="portal-content portal-stack">
         <OnSitePanel />
         <WebsiteAvailabilityPanel />
+        <WebsiteRequestsPanel />
 
         <Card>
           <Table className="hidden md:block">

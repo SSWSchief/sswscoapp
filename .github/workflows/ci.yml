@@ -57,6 +57,15 @@ jobs:
       - uses: supabase/setup-cli@v1
         with: { version: 2.111.0 }
       - run: supabase start -x studio,imgproxy,edge-runtime,logflare,vector,supavisor
+      - name: Generate migration filename for draft intake schema
+        shell: bash
+        run: |
+          supabase migration new website_service_requests
+          migration="$(find supabase/migrations -maxdepth 1 -name '*_website_service_requests.sql' -print -quit)"
+          test -n "$migration"
+          cp supabase/schema-drafts/website_service_requests.sql "$migration"
+          mkdir -p migration-evidence
+          cp "$migration" migration-evidence/
       # Every step here pipes to tee so the evidence artifact is written even
       # on failure. Without pipefail the exit status is tee's, which is always
       # zero -- the pgTAP suite failed silently on main for weeks while this
