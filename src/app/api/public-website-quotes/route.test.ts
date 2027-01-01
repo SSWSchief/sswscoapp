@@ -1,0 +1,12 @@
+import {beforeEach,afterEach,it,expect,vi} from "vitest";
+const {rpc}=vi.hoisted(()=>({rpc:vi.fn()}));
+vi.mock("@/lib/supabase/admin",()=>({createAdminClient:()=>({rpc})}));
+const {POST}=await import("./route");
+const token="a".repeat(64),id="43f387e3-b254-4cff-80d2-cf3208309270";
+const body={id,name:"Fixture",company:"Example Contractor",phone:"7025550100",formType:"commercial"};
+const post=(v:unknown,t=token)=>POST(new Request("https://example.test/api/public-website-quotes",{method:"POST",headers:{"Authorization":"Bearer "+t,"Content-Type":"application/json"},body:JSON.stringify(v)}));
+beforeEach(()=>{vi.stubEnv("WEBSITE_INTAKE_TOKEN",token);vi.stubEnv("WEBSITE_INTAKE_ENABLED","true");rpc.mockReset()});
+afterEach(()=>vi.unstubAllEnvs());
+it("fails closed and validates before persistence",async()=>{expect((await post(body,"bad")).status).toBe(503);expect((await post({...body,phone:"bad"})).status).toBe(400);expect(rpc).not.toHaveBeenCalled()});
+it("acknowledges durable acceptance and idempotent retries",async()=>{for(const data of ["accepted","duplicate"]){rpc.mockResolvedValue({data,error:null});const r=await post(body);expect(r.status).toBe(202);expect(await r.json()).toEqual({status:"pending",reference:id,created:data==="accepted"});expect(rpc).toHaveBeenCalledWith("website_submit_quote",{request_id:id,request_payload:expect.objectContaining({company:"Example Contractor",phone:"+17025550100"})})}});
+it("does not acknowledge rate limits or persistence failure",async()=>{rpc.mockResolvedValue({data:"rate_limited",error:null});expect((await post(body)).status).toBe(429);rpc.mockResolvedValue({data:null,error:{message:"private"}});expect((await post(body)).status).toBe(503)});
