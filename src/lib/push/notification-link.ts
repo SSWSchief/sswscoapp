@@ -18,6 +18,7 @@ export function notificationLink(
   notificationId?: string,
 ): string {
   const driver = role === "driver";
+  if (!driver && notificationId?.startsWith("website-quote:")) return "/dispatcher/dashboard#website-quotes";
   const requestId = websiteRequestId(notificationId);
   if (!driver && requestId) return websiteRequestLink(requestId);
   if (relatedJobId)
