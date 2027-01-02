@@ -42,7 +42,7 @@ export async function readStaffHours(range: NonNullable<ReturnType<typeof staffH
   const end = pacificDayEnd(through);
   const [staff, punches, corrections, adjustments] = await Promise.all([
     readPages((first, last) => db.from("users").select("id,full_name,role,business_development")
-      .eq("status", "active").is("deleted_at", null).in("role", ["driver", "dispatcher", "office"])
+      .eq("status", "active").is("deleted_at", null).in("role", ["driver", "dispatcher", "office", "management"])
       .order("full_name").order("id").range(first, last)),
     readPages((first, last) => db.from("time_entries").select("*")
       .gte("occurred_at", start).lt("occurred_at", end)
@@ -71,7 +71,7 @@ export async function readStaffHours(range: NonNullable<ReturnType<typeof staffH
       return {
         name: person.full_name,
         group: person.business_development ? "Business Development" :
-          person.role === "driver" ? "Drivers" : "Dispatch & Office",
+          person.role === "management" ? "Management" : person.role === "driver" ? "Drivers" : "Dispatch & Office",
         phase: through === today ? summarizeTime(person.id, recorded, now).phase : null,
         totalSeconds,
         paidMinutes: [...(paid?.values() ?? [])].reduce((sum, minutes) => sum + minutes, 0),
