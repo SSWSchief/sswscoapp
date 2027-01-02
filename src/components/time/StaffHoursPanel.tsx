@@ -178,7 +178,7 @@ export function StaffHoursPanel({ refreshKey = 0 }: { refreshKey?: number }) {
                         {row.member.fullName}
                       </span>
                       <span className="block text-xs capitalize text-brand-steel">
-                        {row.member.role}
+                        {row.member.businessDevelopment ? "Business Development" : row.member.role}
                       </span>
                     </span>
                     {row.openDays > 0 && (

@@ -48,11 +48,15 @@ export default function TimeClockPage() {
   const groups = [
     {
       label: "Drivers",
-      members: roster.filter((user) => user.role === "driver"),
+      members: roster.filter((user) => user.role === "driver" && !user.businessDevelopment),
     },
     {
       label: "Dispatch & Office",
-      members: roster.filter((user) => user.role !== "driver"),
+      members: roster.filter((user) => user.role !== "driver" && !user.businessDevelopment),
+    },
+    {
+      label: "Business Development",
+      members: roster.filter((user) => user.businessDevelopment),
     },
   ].filter((group) => group.members.length > 0);
 

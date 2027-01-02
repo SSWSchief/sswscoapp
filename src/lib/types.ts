@@ -60,6 +60,7 @@ export type ServiceType =
 export type DumpsterSize = "10 Yard" | "20 Yard" | "30 Yard" | "40 Yard";
 
 export interface User {
+  businessDevelopment?: boolean;
   id: string;
   employeeId: string;
   fullName: string;
