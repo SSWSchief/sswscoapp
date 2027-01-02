@@ -39,9 +39,6 @@ export default function TimeClockPage() {
   const { toast } = useToast();
   const [timeRevision, setTimeRevision] = React.useState(0);
 
-  // Owners and management are salaried, so the roster is the people actually on
-  // the clock — drivers plus dispatch and office — split so the driver view
-  // dispatch already knows stays recognisable.
   const roster = users.filter(
     (user) => clocksIn(user) && user.status === "active",
   );
@@ -52,11 +49,15 @@ export default function TimeClockPage() {
     },
     {
       label: "Dispatch & Office",
-      members: roster.filter((user) => user.role !== "driver" && !user.businessDevelopment),
+      members: roster.filter((user) => user.role !== "driver" && user.role !== "management" && !user.businessDevelopment),
     },
     {
       label: "Business Development",
-      members: roster.filter((user) => user.businessDevelopment),
+      members: roster.filter((user) => user.businessDevelopment && user.role !== "management"),
+    },
+    {
+      label: "Management",
+      members: roster.filter((user) => user.role === "management"),
     },
   ].filter((group) => group.members.length > 0);
 
