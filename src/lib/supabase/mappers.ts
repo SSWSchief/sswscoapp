@@ -62,6 +62,7 @@ export function mapUser(row: UserRow): User {
   return {
     id: row.id,
     employeeId: row.employee_id,
+    businessDevelopment: row.business_development === true,
     fullName: row.full_name,
     email: row.email,
     phone: row.phone,
