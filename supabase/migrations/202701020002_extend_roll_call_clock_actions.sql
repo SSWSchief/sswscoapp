@@ -1,5 +1,7 @@
 begin;
 
+alter table public.users add column management_clock_enabled boolean not null default false;
+
 create or replace function public.roll_call_time_clock(
   roll_call_user uuid, punch public.time_entry_type, expected_entry text
 )
@@ -18,7 +20,8 @@ begin
    where l.roll_call_user_id = roll_call_user
      and u.status = 'active' and u.deleted_at is null
      and u.auth_user_id is not null
-     and u.role in ('driver', 'dispatcher', 'office', 'management');
+     and (u.role in ('driver', 'dispatcher', 'office')
+       or (u.role = 'management' and u.management_clock_enabled));
   if not found then return null; end if;
 
   -- The bridge is callable only by the Overwatch server after it has verified
