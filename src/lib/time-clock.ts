@@ -27,19 +27,13 @@ export function reviewBlockedReason(
   return null;
 }
 
-/**
- * Operational roles that are on the clock.
- *
- * Owners and management are salaried and do not clock in, so they get no clock
- * control and no row in the review roster. This keys off the operational role
- * rather than the access role on purpose: a dispatcher granted administrator
- * access is still a dispatcher who works a shift, and gating on `accessRole`
- * would quietly take their time clock away.
- */
+// Clock eligibility follows the staff role, with explicitly enabled managers
+// joining the same clock and reports as other employees.
 const clockableRoles: UserRole[] = ["driver", "dispatcher", "office"];
 
-export function clocksIn(user: Pick<User, "role"> | null | undefined): boolean {
-  return user ? clockableRoles.includes(user.role) : false;
+export function clocksIn(user: Pick<User, "role" | "managementClockEnabled"> | null | undefined): boolean {
+  return !!user && (clockableRoles.includes(user.role) ||
+    (user.role === "management" && user.managementClockEnabled === true));
 }
 
 type ClockPhase = "out" | "in" | "break";

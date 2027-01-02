@@ -42,7 +42,9 @@ export async function readStaffHours(range: NonNullable<ReturnType<typeof staffH
   const end = pacificDayEnd(through);
   const [staff, punches, corrections, adjustments] = await Promise.all([
     readPages((first, last) => db.from("users").select("id,full_name,role,business_development")
-      .eq("status", "active").is("deleted_at", null).in("role", ["driver", "dispatcher", "office"])
+      .eq("status", "active").is("deleted_at", null)
+      .in("role", ["driver", "dispatcher", "office", "management"])
+      .or("role.neq.management,management_clock_enabled.eq.true")
       .order("full_name").order("id").range(first, last)),
     readPages((first, last) => db.from("time_entries").select("*")
       .gte("occurred_at", start).lt("occurred_at", end)
@@ -70,7 +72,7 @@ export async function readStaffHours(range: NonNullable<ReturnType<typeof staffH
       const { days, totalSeconds } = summarizeRange(person.id, entries, from, through);
       return {
         name: person.full_name,
-        group: person.business_development ? "Business Development" :
+        group: person.role === "management" ? "Management" : person.business_development ? "Business Development" :
           person.role === "driver" ? "Drivers" : "Dispatch & Office",
         phase: through === today ? summarizeTime(person.id, recorded, now).phase : null,
         totalSeconds,
