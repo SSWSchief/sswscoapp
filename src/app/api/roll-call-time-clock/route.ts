@@ -17,11 +17,11 @@ async function clock(request: Request, write: boolean) {
   const token = authorization?.match(/^Bearer ([\w.-]{1,8192})$/)?.[1];
   if (!token) return reply({ message: "Sign in to Roll Call." }, 401);
 
-  let punch: "clock_in" | "clock_out" | "break_end" | null = null;
+  let punch: "clock_in" | "clock_out" | "break_start" | "break_end" | null = null;
   let expectedEntry: string | null = null;
   if (write) {
     const body = await request.json().catch(() => null);
-    if (!body || !["clock_in", "clock_out", "break_end"].includes(body.punch) ||
+    if (!body || !["clock_in", "clock_out", "break_start", "break_end"].includes(body.punch) ||
         !(body.expectedEntry === null ||
           (typeof body.expectedEntry === "string" && body.expectedEntry.length <= 128))) {
       return reply({ message: "Choose a valid clock action." }, 400);
