@@ -24,6 +24,7 @@ type Table<Row extends Record<string, unknown>> = {
 };
 
 export interface UserRow extends Record<string, unknown> {
+  business_development?: boolean;
   id: string;
   auth_user_id: string | null;
   employee_id: string;
@@ -931,6 +932,10 @@ export interface Database {
       log_assigned_job_dry_run: {
         Args: { target_job_id: string; dry_run_reason: string };
         Returns: JobRow;
+      };
+      roll_call_time_clock: {
+        Args: { roll_call_user: string; punch: TimeEntryType | null; expected_entry: string | null };
+        Returns: Json;
       };
       record_time_event: {
         Args: { next_type: TimeEntryType };
