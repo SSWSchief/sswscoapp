@@ -1,4 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
+import { readStaffHours, staffHoursRange } from "@/lib/roll-call-staff-hours";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export const dynamic = "force-dynamic";
@@ -45,10 +46,18 @@ async function clock(request: Request, write: boolean) {
     if (!user?.email_confirmed_at || !uuid.test(user.id)) {
       return reply({ message: "Sign in to Roll Call with a verified account." }, 401);
     }
-    const member = await rollCall.from("roll_call_members").select("user_id")
+    const member = await rollCall.from("roll_call_members").select("user_id,role")
       .eq("user_id", user.id).eq("active", true).maybeSingle();
     if (member.error) return reply({ message: "Roll Call membership is unavailable." }, 503);
     if (!member.data) return reply({ message: "An active Roll Call account is required." }, 403);
+
+    const params = new URL(request.url).searchParams;
+    if (!write && params.get("view") === "staff") {
+      if (member.data.role !== "admin") return reply({ message: "Management access required." }, 403);
+      const range = staffHoursRange(params);
+      if (!range) return reply({ message: "Choose an available date range of up to 31 days." }, 400);
+      return reply(await readStaffHours(range));
+    }
 
     const result = await createAdminClient().rpc("roll_call_time_clock", {
       roll_call_user: user.id,
