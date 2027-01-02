@@ -25,6 +25,7 @@ type Table<Row extends Record<string, unknown>> = {
 
 export interface UserRow extends Record<string, unknown> {
   business_development?: boolean;
+  management_clock_enabled?: boolean;
   id: string;
   auth_user_id: string | null;
   employee_id: string;
