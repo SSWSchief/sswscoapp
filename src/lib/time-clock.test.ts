@@ -105,7 +105,11 @@ describe("clocksIn", () => {
     expect(clocksIn(member("office"))).toBe(true);
   });
 
-  it("keeps management and owners off the clock", () => {
+  it("shows opted-in managers in the time clock roster", () => {
+    expect(clocksIn({ role: "management", managementClockEnabled: true })).toBe(true);
+    expect(clocksIn({ role: "management", managementClockEnabled: false })).toBe(false);
+  });
+  it("leaves other management profiles off the clock", () => {
     expect(clocksIn(member("management"))).toBe(false);
   });
 
